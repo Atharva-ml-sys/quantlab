@@ -122,3 +122,53 @@ class BacktestResponse(BaseModel):
     trades: list[TradeRecord]
     metrics: MetricsResponse
     comparison: ComparisonResponse
+# ---------------------------------------------------------------------------
+# Validation request & response
+# ---------------------------------------------------------------------------
+
+
+class WalkForwardFold(BaseModel):
+    """One walk-forward fold's result."""
+
+    fold_index: int
+    best_params: list[int]
+    in_sample_return: float
+    out_of_sample_return: float
+
+
+class ValidationResponse(BaseModel):
+    """The full validation suite result for a strategy."""
+
+    symbol: str
+    strategy: str
+
+    # Walk-forward
+    wf_folds: list[WalkForwardFold]
+    wf_avg_in_sample: float
+    wf_avg_out_of_sample: float
+    wf_degradation: float
+
+    # Monte Carlo
+    mc_n_trades: int
+    mc_median_return: float
+    mc_return_p5: float
+    mc_return_p95: float
+    mc_prob_profit: float
+
+    # Sensitivity
+    sens_shorts: list[int]
+    sens_longs: list[int]
+    sens_surface: list[list[float | None]]   # returns grid; None = invalid cell
+    sens_profitable_pct: float
+    sens_best_params: list[int]
+
+    # Regimes
+    regimes: list[dict]
+
+    # Verdict
+    verdict_score: int
+    verdict_walk_forward_ok: bool
+    verdict_monte_carlo_ok: bool
+    verdict_sensitivity_ok: bool
+    verdict_regime_ok: bool
+    verdict_notes: list[str]

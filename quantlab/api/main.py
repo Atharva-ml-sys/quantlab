@@ -36,6 +36,15 @@ from quantlab.api.schemas import (
 from quantlab.data.reader import load_candles
 from quantlab.engine.costs import IndianEquityCostModel
 from quantlab.engine.engine import Engine
+from itertools import product
+
+from quantlab.validation.montecarlo import monte_carlo
+from quantlab.validation.regimes import regime_analysis
+from quantlab.validation.sensitivity import parameter_sweep
+from quantlab.validation.verdict import build_verdict
+from quantlab.validation.walkforward import walk_forward
+from quantlab.strategies.builtin import SmaCrossover
+from quantlab.api.schemas import ValidationResponse, WalkForwardFold
 
 app = FastAPI(
     title="QuantLab API",
@@ -166,4 +175,99 @@ def run_backtest(req: BacktestRequest) -> BacktestResponse:
             strategy_max_dd=comparison.strategy_metrics.max_drawdown_pct,
             benchmark_max_dd=comparison.benchmark_metrics.max_drawdown_pct,
         ),
+    )
+@app.post("/api/validate", response_model=ValidationResponse)
+def run_validation(req: BacktestRequest) -> ValidationResponse:
+    """
+    Run the full validation suite (walk-forward, Monte Carlo, sensitivity,
+    regimes) and return each result plus the combined robustness verdict.
+
+    This is compute-heavy — it runs many backtests — so responses take a few
+    seconds. Currently supports the SMA crossover strategy.
+    """
+    if req.strategy != "sma_crossover":
+        raise HTTPException(
+            status_code=400,
+            detail="Validation currently supports only sma_crossover.",
+        )
+
+    candles = load_candles(req.symbol, start=req.start, end=req.end)
+    if candles.empty:
+        raise HTTPException(status_code=404, detail=f"No data for {req.symbol}")
+
+    cost_model = IndianEquityCostModel(slippage=0.0005)
+    cash = req.initial_cash
+    short = int(req.params.get("short_window", 20))
+    long = int(req.params.get("long_window", 50))
+
+    # 1. Walk-forward
+    grid = [(s, l) for s, l in product([10, 15, 20, 25], [40, 50, 60]) if s < l]
+    wf = walk_forward(candles, req.symbol, cost_model, cash, grid,
+                      train_size=200, test_size=80, step=80)
+
+    # 2. Monte Carlo
+    result = Engine(SmaCrossover(req.symbol, short, long), cost_model, cash).run(candles)
+    orig_return = compute_metrics(result.equity_curve).total_return_pct
+    mc = monte_carlo(result.trades, orig_return, n_simulations=2000)
+
+    # 3. Sensitivity
+    sens = parameter_sweep(candles, req.symbol, cost_model, cash,
+                           shorts=[5, 10, 15, 20, 25, 30], longs=[40, 50, 60, 70, 80])
+
+    # 4. Regimes
+    reg = regime_analysis(
+        candles, req.symbol,
+        strategy_factory=lambda: SmaCrossover(req.symbol, short, long),
+        cost_model=cost_model, cash=cash, window=60,
+    )
+
+    verdict = build_verdict(wf, mc, sens, reg)
+
+    # Convert the sensitivity numpy grid to nested lists with None for NaN.
+    import numpy as np
+    surface = [
+        [None if np.isnan(v) else round(float(v), 2) for v in row]
+        for row in sens.returns
+    ]
+
+    return ValidationResponse(
+        symbol=req.symbol,
+        strategy=req.strategy,
+        wf_folds=[
+            WalkForwardFold(
+                fold_index=f.fold_index,
+                best_params=list(f.best_params),
+                in_sample_return=f.in_sample_return,
+                out_of_sample_return=f.out_of_sample_return,
+            )
+            for f in wf.folds
+        ],
+        wf_avg_in_sample=wf.avg_in_sample,
+        wf_avg_out_of_sample=wf.avg_out_of_sample,
+        wf_degradation=wf.degradation,
+        mc_n_trades=mc.n_trades,
+        mc_median_return=mc.return_median,
+        mc_return_p5=mc.return_p5,
+        mc_return_p95=mc.return_p95,
+        mc_prob_profit=mc.prob_profit,
+        sens_shorts=sens.shorts,
+        sens_longs=sens.longs,
+        sens_surface=surface,
+        sens_profitable_pct=sens.profitable_fraction,
+        sens_best_params=list(sens.best_params),
+        regimes=[
+            {
+                "regime": p.regime,
+                "strategy_return": round(p.strategy_return, 2),
+                "benchmark_return": round(p.benchmark_return, 2),
+                "n_windows": p.n_windows,
+            }
+            for p in reg.performances
+        ],
+        verdict_score=verdict.score,
+        verdict_walk_forward_ok=verdict.walk_forward_ok,
+        verdict_monte_carlo_ok=verdict.monte_carlo_ok,
+        verdict_sensitivity_ok=verdict.sensitivity_ok,
+        verdict_regime_ok=verdict.regime_ok,
+        verdict_notes=verdict.notes,
     )
