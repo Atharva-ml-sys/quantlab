@@ -51,3 +51,74 @@ class HealthResponse(BaseModel):
     status: str
     service: str
     version: str
+# ---------------------------------------------------------------------------
+# Backtest request & response
+# ---------------------------------------------------------------------------
+
+
+class BacktestRequest(BaseModel):
+    """What the frontend sends to run a backtest."""
+
+    symbol: str = Field(..., examples=["RELIANCE.NS"])
+    strategy: str = Field(..., examples=["sma_crossover"])
+    params: dict[str, int] = Field(default_factory=dict, examples=[{"short_window": 20, "long_window": 50}])
+    start: str | None = Field(None, examples=["2023-01-01"])
+    end: str | None = Field(None, examples=["2024-12-31"])
+    initial_cash: float = Field(100_000.0, gt=0)
+
+
+class EquityPoint(BaseModel):
+    """One point on an equity curve."""
+
+    date: str
+    equity: float
+
+
+class TradeRecord(BaseModel):
+    """One executed fill, for plotting markers."""
+
+    date: str
+    side: str
+    quantity: float
+    price: float
+    cost: float
+
+
+class MetricsResponse(BaseModel):
+    """The performance report card, flattened for JSON."""
+
+    total_return_pct: float
+    cagr_pct: float
+    volatility_pct: float
+    sharpe: float
+    sortino: float
+    max_drawdown_pct: float
+    max_drawdown_duration_days: int
+    n_days: int
+
+
+class ComparisonResponse(BaseModel):
+    """Strategy vs benchmark headline numbers."""
+
+    alpha_pct: float
+    beats_benchmark: bool
+    strategy_return: float
+    benchmark_return: float
+    strategy_sharpe: float
+    benchmark_sharpe: float
+    strategy_max_dd: float
+    benchmark_max_dd: float
+
+
+class BacktestResponse(BaseModel):
+    """The complete result of a backtest run."""
+
+    symbol: str
+    strategy: str
+    period: str
+    n_candles: int
+    equity_curve: list[EquityPoint]
+    benchmark_curve: list[EquityPoint]
+    trades: list[TradeRecord]
+    metrics: MetricsResponse
+    comparison: ComparisonResponse
