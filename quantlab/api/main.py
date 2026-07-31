@@ -55,7 +55,7 @@ app = FastAPI(
 # Allow the Next.js dev server (and, later, the deployed frontend) to call us.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # tighten for production in Phase 6
+    allow_origins=["*"],  # tighten to the Vercel URL after frontend deploys
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
