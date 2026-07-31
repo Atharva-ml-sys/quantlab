@@ -17,25 +17,25 @@ function ChartCanvas({ equityCurve, benchmarkCurve, trades }) {
     const chart = createChart(containerRef.current, {
       autoSize: true,
       layout: {
-        background: { color: "#08090c" },
-        textColor: "#565e6d",
+        background: { color: "#050505" },
+        textColor: "#333333",
         fontFamily: "var(--font-mono)",
         fontSize: 10,
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.015)" },
-        horzLines: { color: "rgba(255,255,255,0.02)" },
+        vertLines: { color: "#111111" },
+        horzLines: { color: "#111111" },
       },
-      rightPriceScale: { borderColor: "#171a22", textColor: "#565e6d" },
+      rightPriceScale: { borderColor: "#1c1c1c", textColor: "#333333" },
       timeScale: {
-        borderColor: "#171a22",
+        borderColor: "#1c1c1c",
         fixLeftEdge: true,
         fixRightEdge: true,
       },
       crosshair: {
-        vertLine: { color: "#2a3040", labelBackgroundColor: "#12151c" },
-        horzLine: { color: "#2a3040", labelBackgroundColor: "#12151c" },
+        vertLine: { color: "#262626", labelBackgroundColor: "#111111" },
+        horzLine: { color: "#262626", labelBackgroundColor: "#111111" },
       },
       handleScroll: false,
       handleScale: false,
@@ -43,7 +43,7 @@ function ChartCanvas({ equityCurve, benchmarkCurve, trades }) {
 
     const strategySeries = chart.addSeries(AreaSeries, {
       lineColor: "#4fe0cb",
-      topColor: "rgba(79,224,203,0.28)",
+      topColor: "rgba(79,224,203,0.13)",
       bottomColor: "rgba(79,224,203,0)",
       lineWidth: 2,
       priceLineVisible: false,
@@ -53,7 +53,7 @@ function ChartCanvas({ equityCurve, benchmarkCurve, trades }) {
     });
 
     const benchmarkSeries = chart.addSeries(LineSeries, {
-      color: "rgba(217,158,86,0.6)",
+      color: "#5a5a5a",
       lineWidth: 1,
       lineStyle: 1,
       priceLineVisible: false,
@@ -84,7 +84,7 @@ function ChartCanvas({ equityCurve, benchmarkCurve, trades }) {
         .map((t) => ({
           time: t.date,
           position: t.side === "buy" ? "belowBar" : "aboveBar",
-          color: t.side === "buy" ? "#4fe0cb" : "#f5b455",
+          color: t.side === "buy" ? "#4fe0cb" : "#5a5a5a",
           shape: t.side === "buy" ? "arrowUp" : "arrowDown",
           size: 0.8,
         }));
@@ -123,13 +123,13 @@ export default function EquityChart({ symbol, strategyLabel, equityCurve, benchm
       {loading ? (
         <div className="chart-canvas skeleton" />
       ) : error ? (
-        <div className="chart-canvas flex items-center justify-center text-text-dim text-[12px]">
+        <div className="chart-canvas flex items-center justify-center px-[18px] text-text-dim text-[12px]">
           {error}
         </div>
       ) : hasData ? (
         <ChartCanvas equityCurve={equityCurve} benchmarkCurve={benchmarkCurve} trades={trades} />
       ) : (
-        <div className="chart-canvas flex items-center justify-center text-text-dim text-[12px]">
+        <div className="chart-canvas flex items-center justify-center px-[18px] text-text-dim text-[12px]">
           Run a backtest to see the equity curve.
         </div>
       )}

@@ -6,23 +6,19 @@ import Dropdown from "./Dropdown";
 function Logo() {
   return (
     <div className="logo">
-      <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-        <rect x="1" y="1" width="30" height="30" rx="4" fill="#0c0e13" stroke="#4fe0cb" strokeWidth="1.5" />
+      <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
         <path
-          d="M9 20 L13 12 L17 17 L23 9"
-          stroke="#4fe0cb"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d="M7 6 L22 6 L26 10 L26 24 L11 24 L7 20 Z"
           fill="none"
+          stroke="#ffffff"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
         />
-        <circle cx="23" cy="9" r="2.2" fill="#4fe0cb" />
-        <circle cx="9" cy="20" r="1.6" fill="#f5b455" />
+        <path d="M16 16 L23 27" stroke="#f7a03c" strokeWidth="3" strokeLinecap="round" />
       </svg>
       <div className="name">
-        Quant<span>Lab</span>
+        QUANT<span>LAB</span>
       </div>
-      <span className="badge">v1.0</span>
     </div>
   );
 }
@@ -78,11 +74,12 @@ export default function CommandBar({
             />
           </label>
         ))}
-        <button className="run-btn" onClick={onRun} disabled={loading}>
-          {loading ? <Loader2 size={13} className="animate-spin" /> : <Play size={12} fill="#06120f" />}
-          {loading ? "Running…" : "Run backtest"}
-        </button>
       </div>
+
+      <button className="run-btn" onClick={onRun} disabled={loading}>
+        {loading ? <Loader2 size={13} className="animate-spin" /> : <Play size={12} fill="#04120f" />}
+        {loading ? "Running…" : "Run backtest"}
+      </button>
 
       <div className="spacer" />
 

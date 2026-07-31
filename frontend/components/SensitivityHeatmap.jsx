@@ -54,11 +54,11 @@ export default function SensitivityHeatmap({ validation, loading, error }) {
       </div>
 
       {loading ? (
-        <div className="skeleton" style={{ height: 200, width: "100%" }} />
+        <div className="skeleton m-[18px]" style={{ height: 200 }} />
       ) : error ? (
-        <div className="text-text-dim text-[12px] py-6 text-center">{error}</div>
+        <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">{error}</div>
       ) : !hasData ? (
-        <div className="text-text-dim text-[12px] py-6 text-center">
+        <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">
           Run a backtest, then validate to see the sensitivity surface.
         </div>
       ) : (

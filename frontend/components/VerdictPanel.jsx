@@ -3,8 +3,8 @@ const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 
 function verdictLabel(score) {
   if (score >= 4) return { text: "Strong evidence", sub: "edge validated", color: "var(--green)" };
-  if (score === 3) return { text: "Mixed evidence", sub: "edge unproven", color: "var(--amber)" };
-  if (score === 2) return { text: "Weak evidence", sub: "edge doubtful", color: "var(--amber)" };
+  if (score === 3) return { text: "Mixed evidence", sub: "edge unproven", color: "var(--teal)" };
+  if (score === 2) return { text: "Weak evidence", sub: "edge doubtful", color: "var(--teal-dim)" };
   return { text: "No evidence", sub: "edge rejected", color: "var(--red)" };
 }
 
@@ -13,7 +13,7 @@ function Ring({ score }) {
   const offset = CIRCUMFERENCE * (1 - score / 4);
   return (
     <svg className="ring-svg" width="72" height="72" viewBox="0 0 72 72">
-      <circle cx="36" cy="36" r={RING_R} fill="none" stroke="#1a2230" strokeWidth="6" />
+      <circle cx="36" cy="36" r={RING_R} fill="none" stroke="#1c1c1c" strokeWidth="6" />
       <circle
         cx="36"
         cy="36"
@@ -53,6 +53,7 @@ export default function VerdictPanel({ validation, loading, error }) {
         <div className="panel-title">Robustness verdict</div>
       </div>
 
+      <div className="panel-body">
       {loading ? (
         <>
           <div className="verdict-ring">
@@ -130,6 +131,7 @@ export default function VerdictPanel({ validation, loading, error }) {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

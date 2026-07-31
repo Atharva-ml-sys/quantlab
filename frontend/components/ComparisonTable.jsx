@@ -41,7 +41,7 @@ export default function ComparisonTable({ comparison, strategyLabel, trades, equ
         <div className="panel-title">Versus benchmark</div>
       </div>
       {loading ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 p-[18px]">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="skeleton h-[34px] w-full" />
           ))}
@@ -77,7 +77,7 @@ export default function ComparisonTable({ comparison, strategyLabel, trades, equ
           </tbody>
         </table>
       ) : (
-        <div className="text-text-dim text-[12px] py-6 text-center">Run a backtest to compare.</div>
+        <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">Run a backtest to compare.</div>
       )}
     </div>
   );
