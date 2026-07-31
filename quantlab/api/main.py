@@ -55,7 +55,10 @@ app = FastAPI(
 # Allow the Next.js dev server (and, later, the deployed frontend) to call us.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten to the Vercel URL after frontend deploys
+    allow_origins=[
+        "https://quantlab-lyart.vercel.app",
+        "http://localhost:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
