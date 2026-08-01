@@ -172,3 +172,55 @@ class ValidationResponse(BaseModel):
     verdict_sensitivity_ok: bool
     verdict_regime_ok: bool
     verdict_notes: list[str]
+# ---------------------------------------------------------------------------
+# Paper trading
+# ---------------------------------------------------------------------------
+
+
+class PaperCreateRequest(BaseModel):
+    """Create a new paper trading portfolio."""
+
+    symbol: str = Field(..., examples=["RELIANCE.NS"])
+    strategy: str = Field("sma_crossover", examples=["sma_crossover"])
+    params: dict[str, int] = Field(default_factory=lambda: {"short_window": 20, "long_window": 50})
+    initial_cash: float = Field(100_000.0, gt=0)
+
+
+class PaperTradeRecord(BaseModel):
+    """One paper trade."""
+
+    date: str
+    side: str
+    quantity: float
+    price: float
+    cash_after: float
+
+
+class PaperPortfolioResponse(BaseModel):
+    """A paper portfolio's current state plus its trade history."""
+
+    id: str
+    symbol: str
+    strategy: str
+    params: dict
+    initial_cash: float
+    cash: float
+    quantity: float
+    avg_price: float
+    last_price: float | None = None
+    last_signal: str | None = None
+    portfolio_value: float
+    total_return_pct: float
+    created_at: str
+    updated_at: str
+    trades: list[PaperTradeRecord] = Field(default_factory=list)
+
+
+class PaperStepResponse(BaseModel):
+    """The result of stepping a paper portfolio forward once."""
+
+    price: float
+    signal: str
+    action_taken: str
+    traded: bool
+    portfolio: PaperPortfolioResponse

@@ -45,6 +45,21 @@ from quantlab.validation.verdict import build_verdict
 from quantlab.validation.walkforward import walk_forward
 from quantlab.strategies.builtin import SmaCrossover
 from quantlab.api.schemas import ValidationResponse, WalkForwardFold
+from quantlab.paper.engine import step_paper_portfolio
+from quantlab.paper.store import (
+    apply_step,
+    create_portfolio,
+    get_portfolio,
+    get_trades,
+    list_portfolios,
+    row_to_state,
+)
+from quantlab.api.schemas import (
+    PaperCreateRequest,
+    PaperPortfolioResponse,
+    PaperStepResponse,
+    PaperTradeRecord,
+)
 
 app = FastAPI(
     title="QuantLab API",
@@ -273,4 +288,104 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
         verdict_sensitivity_ok=verdict.sensitivity_ok,
         verdict_regime_ok=verdict.regime_ok,
         verdict_notes=verdict.notes,
+    )
+# ---------------------------------------------------------------------------
+# Paper trading endpoints
+# ---------------------------------------------------------------------------
+
+
+def _to_paper_response(row: dict) -> PaperPortfolioResponse:
+    """Build the API response for a paper portfolio from its stored row."""
+    cash = float(row["cash"])
+    qty = float(row["quantity"])
+    last_price = row.get("last_price")
+    avg_price = float(row["avg_price"])
+
+    # Value the holdings at the last known price, falling back to entry price.
+    mark = float(last_price) if last_price else avg_price
+    value = cash + qty * mark
+    initial = float(row["initial_cash"])
+    total_return = (value / initial - 1) * 100 if initial > 0 else 0.0
+
+    trades = get_trades(row["id"])
+
+    return PaperPortfolioResponse(
+        id=row["id"],
+        symbol=row["symbol"],
+        strategy=row["strategy"],
+        params=row["params"] or {},
+        initial_cash=initial,
+        cash=cash,
+        quantity=qty,
+        avg_price=avg_price,
+        last_price=float(last_price) if last_price else None,
+        last_signal=row.get("last_signal"),
+        portfolio_value=value,
+        total_return_pct=total_return,
+        created_at=str(row["created_at"]),
+        updated_at=str(row["updated_at"]),
+        trades=[
+            PaperTradeRecord(
+                date=str(t["date"]), side=t["side"],
+                quantity=float(t["quantity"]), price=float(t["price"]),
+                cash_after=float(t["cash_after"]),
+            )
+            for t in trades
+        ],
+    )
+
+
+@app.post("/api/paper/create", response_model=PaperPortfolioResponse)
+def paper_create(req: PaperCreateRequest) -> PaperPortfolioResponse:
+    """Create a new paper trading portfolio."""
+    if req.strategy != "sma_crossover":
+        raise HTTPException(status_code=400, detail="Paper trading supports only sma_crossover.")
+    row = create_portfolio(req.symbol, req.strategy, req.params, req.initial_cash)
+    return _to_paper_response(row)
+
+
+@app.get("/api/paper", response_model=list[PaperPortfolioResponse])
+def paper_list() -> list[PaperPortfolioResponse]:
+    """List all paper portfolios, newest first."""
+    return [_to_paper_response(row) for row in list_portfolios()]
+
+
+@app.get("/api/paper/{portfolio_id}", response_model=PaperPortfolioResponse)
+def paper_get(portfolio_id: str) -> PaperPortfolioResponse:
+    """Get one paper portfolio with its trade history."""
+    row = get_portfolio(portfolio_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Portfolio not found")
+    return _to_paper_response(row)
+
+
+@app.post("/api/paper/{portfolio_id}/step", response_model=PaperStepResponse)
+def paper_step(portfolio_id: str) -> PaperStepResponse:
+    """
+    Advance a paper portfolio by one live price observation: fetch the current
+    price, compute the signal, act on it, and persist the result.
+    """
+    row = get_portfolio(portfolio_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Portfolio not found")
+
+    state = row_to_state(row)
+    result = step_paper_portfolio(state)
+
+    # Determine which side (if any) was traded, for the trade log.
+    side = None
+    if result.traded:
+        side = "buy" if result.signal == "buy" else "sell"
+
+    updated = apply_step(
+        portfolio_id, result, price=result.price,
+        signal=result.signal, traded=result.traded, side=side,
+    )
+
+    return PaperStepResponse(
+        price=result.price,
+        signal=result.signal,
+        action_taken=result.action_taken,
+        traded=result.traded,
+        portfolio=_to_paper_response(updated),
     )
