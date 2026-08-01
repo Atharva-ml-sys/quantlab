@@ -664,6 +664,183 @@ body {
   padding: 14px;
 }
 
+/* ---------- View toggle (in the command bar) ---------- */
+.view-toggle {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 20px;
+  padding-right: 20px;
+  margin-right: 6px;
+  border-right: 1px solid var(--border);
+}
+
+.view-toggle-item {
+  background: transparent;
+  border: none;
+  height: 24px;
+  padding: 0;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.12s ease;
+}
+
+.view-toggle-item:hover {
+  color: var(--text);
+}
+
+.view-toggle-item.active {
+  color: var(--text-hi);
+}
+
+.view-toggle-item.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--teal);
+}
+
+/* ---------- Paper trading ---------- */
+.paper-create-row {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.paper-create-row .field {
+  height: 40px;
+  border: 1px solid var(--border);
+}
+
+.paper-create-row input {
+  width: 60px;
+}
+
+.paper-create-row .run-btn {
+  height: 40px;
+  margin-left: 0;
+  animation: none;
+}
+
+.paper-create-error {
+  margin-top: 12px;
+  color: var(--red);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.paper-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.paper-position-value {
+  font-size: 20px !important;
+}
+
+.paper-step-body {
+  border-top: 1px solid var(--border);
+}
+
+.paper-price-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.paper-last-price {
+  font-size: 15px;
+}
+
+.paper-step-btn {
+  width: 100%;
+  height: 42px;
+  justify-content: center;
+  margin-left: 0;
+  font-size: 12px;
+}
+
+.paper-status-line {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text);
+  text-align: center;
+}
+
+.paper-trade-table td,
+.paper-trade-table th {
+  padding: 8px 18px;
+}
+
+.paper-side-buy {
+  color: var(--teal) !important;
+  font-weight: 600;
+}
+
+.paper-side-sell {
+  color: var(--text-dim) !important;
+}
+
+.paper-portfolio-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.paper-portfolio-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 18px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.paper-portfolio-item:hover {
+  background: var(--bg-elevated);
+}
+
+.paper-portfolio-item.active {
+  background: rgba(79, 224, 203, 0.05);
+  box-shadow: inset 2px 0 0 var(--teal);
+}
+
+.paper-portfolio-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-hi);
+}
+
+.paper-portfolio-item-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-family: var(--font-mono);
+}
+
 /* ---------- Skeleton loading ---------- */
 .skeleton {
   background: linear-gradient(

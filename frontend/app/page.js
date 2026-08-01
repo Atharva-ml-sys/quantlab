@@ -7,6 +7,7 @@ import MetricsGrid from "@/components/MetricsGrid";
 import ComparisonTable from "@/components/ComparisonTable";
 import SensitivityHeatmap from "@/components/SensitivityHeatmap";
 import VerdictPanel from "@/components/VerdictPanel";
+import PaperTradingView from "@/components/PaperTradingView";
 import { getSymbols, getStrategies, runBacktest, runValidation, ApiError } from "@/lib/api";
 import { fmtDateRange } from "@/lib/format";
 
@@ -14,6 +15,7 @@ const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
 
 export default function Home() {
+  const [view, setView] = useState("backtest");
   const [symbols, setSymbols] = useState([]);
   const [strategies, setStrategies] = useState([]);
   const [symbol, setSymbol] = useState(DEFAULT_SYMBOL);
@@ -119,35 +121,46 @@ export default function Home() {
         loading={backtestLoading}
         statusText={statusText}
         statusError={!!bootError}
+        view={view}
+        onViewChange={setView}
       />
 
-      <div className="layout">
-        <div className="main-col">
-          <EquityChart
-            symbol={result?.symbol || symbol}
-            strategyLabel={strategy?.name}
-            equityCurve={result?.equity_curve}
-            benchmarkCurve={result?.benchmark_curve}
-            trades={result?.trades}
-            loading={backtestLoading}
-            error={backtestError}
-          />
-          <MetricsGrid metrics={result?.metrics} comparison={result?.comparison} loading={backtestLoading} />
-          <ComparisonTable
-            comparison={result?.comparison}
-            strategyLabel={strategy?.name}
-            trades={result?.trades}
-            equityCurve={result?.equity_curve}
-            loading={backtestLoading}
-          />
-          <SensitivityHeatmap validation={validation} loading={validationLoading} error={validationError} />
-        </div>
-        <div className="side-col">
-          <VerdictPanel validation={validation} loading={validationLoading} error={validationError} />
-        </div>
-      </div>
+      {view === "backtest" ? (
+        <>
+          <div className="layout">
+            <div className="main-col">
+              <EquityChart
+                symbol={result?.symbol || symbol}
+                strategyLabel={strategy?.name}
+                equityCurve={result?.equity_curve}
+                benchmarkCurve={result?.benchmark_curve}
+                trades={result?.trades}
+                loading={backtestLoading}
+                error={backtestError}
+              />
+              <MetricsGrid metrics={result?.metrics} comparison={result?.comparison} loading={backtestLoading} />
+              <ComparisonTable
+                comparison={result?.comparison}
+                strategyLabel={strategy?.name}
+                trades={result?.trades}
+                equityCurve={result?.equity_curve}
+                loading={backtestLoading}
+              />
+              <SensitivityHeatmap validation={validation} loading={validationLoading} error={validationError} />
+            </div>
+            <div className="side-col">
+              <VerdictPanel validation={validation} loading={validationLoading} error={validationError} />
+            </div>
+          </div>
 
-      <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
+          <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
+        </>
+      ) : (
+        <>
+          <PaperTradingView symbols={symbols} />
+          <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
+        </>
+      )}
     </>
   );
 }

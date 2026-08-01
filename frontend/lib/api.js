@@ -55,4 +55,23 @@ export function runValidation(payload) {
   });
 }
 
+export function createPaperPortfolio(payload) {
+  return request("/api/paper/create", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function listPaperPortfolios() {
+  return request("/api/paper");
+}
+
+export function getPaperPortfolio(id) {
+  return request(`/api/paper/${id}`);
+}
+
+export function stepPaperPortfolio(id) {
+  return request(`/api/paper/${id}/step`, { method: "POST" });
+}
+
 export { ApiError };

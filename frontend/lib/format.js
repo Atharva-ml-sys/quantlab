@@ -15,9 +15,12 @@ export function fmtPlain(value, decimals = 2) {
   return value.toFixed(decimals);
 }
 
-export function fmtCurrency(value) {
+export function fmtCurrency(value, decimals = 0) {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  return `₹${Math.round(value).toLocaleString("en-IN")}`;
+  return `₹${value.toLocaleString("en-IN", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
 }
 
 export function fmtDateRange(start, end) {
