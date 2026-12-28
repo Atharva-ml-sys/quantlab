@@ -1,8 +1,9 @@
 "use client";
 
 import { Play, Loader2 } from "lucide-react";
-import Dropdown from "./Dropdown";
 import StrategyFields from "./StrategyFields";
+import SymbolPicker from "./SymbolPicker";
+import { isKnownSymbol } from "@/lib/symbols";
 import ViewToggle from "./ViewToggle";
 
 function Logo() {
@@ -51,15 +52,7 @@ export default function CommandBar({
       {view === "backtest" && (
         <>
           <div className="cmd-group">
-            <Dropdown
-              label="SYM"
-              value={symbol}
-              options={symbols}
-              onChange={onSymbolChange}
-              getKey={(o) => o.ticker}
-              getLabel={(o) => o.ticker}
-              disabled={loading}
-            />
+            <SymbolPicker value={symbol} symbols={symbols} onChange={onSymbolChange} disabled={loading} />
             <StrategyFields
               strategies={strategies}
               strategyKey={strategyKey}
@@ -73,7 +66,7 @@ export default function CommandBar({
 
           <button className="run-btn" onClick={onRun} disabled={loading}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <Play size={12} fill="#04120f" />}
-            {loading ? "Running…" : "Run backtest"}
+            {loading ? (isKnownSymbol(symbols, symbol) ? "Running…" : "Fetching data…") : "Run backtest"}
           </button>
         </>
       )}

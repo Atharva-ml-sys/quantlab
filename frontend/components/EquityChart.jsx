@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { createChart, AreaSeries, LineSeries, createSeriesMarkers } from "lightweight-charts";
+import { TriangleAlert } from "lucide-react";
 
 function toSeriesData(curve) {
   return curve.map((p) => ({ time: p.date, value: p.equity }));
@@ -123,8 +124,11 @@ export default function EquityChart({ symbol, strategyLabel, equityCurve, benchm
       {loading ? (
         <div className="chart-canvas skeleton" />
       ) : error ? (
-        <div className="chart-canvas flex items-center justify-center px-[18px] text-text-dim text-[12px]">
-          {error}
+        <div className="chart-canvas flex items-center justify-center px-[18px]">
+          <div className="run-error" role="alert">
+            <TriangleAlert size={14} strokeWidth={2.5} />
+            <span>{error}</span>
+          </div>
         </div>
       ) : hasData ? (
         <ChartCanvas equityCurve={equityCurve} benchmarkCurve={benchmarkCurve} trades={trades} />

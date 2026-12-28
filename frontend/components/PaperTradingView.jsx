@@ -15,7 +15,7 @@ import { useStrategySelection } from "@/lib/useStrategySelection";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 
-export default function PaperTradingView({ symbols, strategies }) {
+export default function PaperTradingView({ symbols, strategies, onSymbolsChanged }) {
   const [portfolios, setPortfolios] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [bootLoading, setBootLoading] = useState(true);
@@ -54,12 +54,14 @@ export default function PaperTradingView({ symbols, strategies }) {
       setPortfolios((prev) => [portfolio, ...prev]);
       setSelectedId(portfolio.id);
       setStepStatus(null);
+      // Creating a portfolio fetches an unknown symbol: show it in the lists.
+      if (!symbols.some((s) => s.ticker === symbol)) onSymbolsChanged?.();
     } catch (e) {
       setCreateError(e instanceof ApiError ? e.message : "Failed to create portfolio.");
     } finally {
       setCreateLoading(false);
     }
-  }, [symbol, strategyKey, params, initialCash]);
+  }, [symbol, symbols, strategyKey, params, initialCash, onSymbolsChanged]);
 
   const handleStep = useCallback(async () => {
     if (!selectedId) return;

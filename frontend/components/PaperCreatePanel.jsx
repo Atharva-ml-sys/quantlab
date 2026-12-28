@@ -1,8 +1,9 @@
 "use client";
 
 import { Plus, Loader2 } from "lucide-react";
-import Dropdown from "./Dropdown";
 import StrategyFields from "./StrategyFields";
+import SymbolPicker from "./SymbolPicker";
+import { isKnownSymbol } from "@/lib/symbols";
 
 export default function PaperCreatePanel({
   symbols,
@@ -28,15 +29,7 @@ export default function PaperCreatePanel({
       </div>
       <div className="panel-body">
         <div className="paper-create-row">
-          <Dropdown
-            label="SYM"
-            value={symbol}
-            options={symbols}
-            onChange={onSymbolChange}
-            getKey={(o) => o.ticker}
-            getLabel={(o) => o.ticker}
-            disabled={loading}
-          />
+          <SymbolPicker value={symbol} symbols={symbols} onChange={onSymbolChange} disabled={loading} />
           <StrategyFields
             strategies={strategies}
             strategyKey={strategyKey}
@@ -59,7 +52,7 @@ export default function PaperCreatePanel({
           </label>
           <button className="run-btn" onClick={onCreate} disabled={loading}>
             {loading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={12} strokeWidth={3} />}
-            {loading ? "Creating…" : "Create portfolio"}
+            {loading ? (isKnownSymbol(symbols, symbol) ? "Creating…" : "Fetching data…") : "Create portfolio"}
           </button>
         </div>
         {error && <div className="paper-create-error">{error}</div>}

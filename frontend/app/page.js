@@ -11,6 +11,7 @@ import PaperTradingView from "@/components/PaperTradingView";
 import { getSymbols, getStrategies, runBacktest, runValidation, ApiError } from "@/lib/api";
 import { fmtDateRange } from "@/lib/format";
 import { useStrategySelection } from "@/lib/useStrategySelection";
+import { isKnownSymbol } from "@/lib/symbols";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
@@ -41,6 +42,12 @@ export default function Home() {
       .catch((e) => setBootError(e instanceof ApiError ? e.message : "Failed to load."));
   }, []);
 
+  // Re-read /api/symbols, e.g. after a run fetched a new symbol on demand.
+  // Best effort: a failure here just leaves the current list in place.
+  const refreshSymbols = useCallback(() => {
+    getSymbols().then(setSymbols).catch(() => {});
+  }, []);
+
   const handleRun = useCallback(async () => {
     setBacktestLoading(true);
     setBacktestError(null);
@@ -60,6 +67,8 @@ export default function Home() {
       const data = await runBacktest(payload);
       setResult(data);
       backtestOk = true;
+      // A symbol fetched on demand is now stored: refresh the list so it shows.
+      if (!isKnownSymbol(symbols, symbol)) refreshSymbols();
     } catch (e) {
       setBacktestError(e instanceof ApiError ? e.message : "Backtest failed.");
       setResult(null);
@@ -78,10 +87,14 @@ export default function Home() {
     } finally {
       setValidationLoading(false);
     }
-  }, [symbol, strategyKey, params]);
+  }, [symbol, symbols, strategyKey, params, refreshSymbols]);
 
   const statusText = bootError
     ? bootError
+    : backtestLoading && !isKnownSymbol(symbols, symbol)
+    ? `fetching ${symbol} history…`
+    : backtestError
+    ? "backtest failed"
     : result
     ? `${result.n_candles} candles · ${fmtDateRange(result.equity_curve[0]?.date, result.equity_curve.at(-1)?.date)}`
     : `${symbols.length ? symbols.length + " symbols loaded" : "connecting…"}`;
@@ -101,7 +114,7 @@ export default function Home() {
         onRun={handleRun}
         loading={backtestLoading}
         statusText={statusText}
-        statusError={!!bootError}
+        statusError={!!bootError || !!backtestError}
         view={view}
         onViewChange={setView}
       />
@@ -138,7 +151,7 @@ export default function Home() {
         </>
       ) : (
         <>
-          <PaperTradingView symbols={symbols} strategies={strategies} />
+          <PaperTradingView symbols={symbols} strategies={strategies} onSymbolsChanged={refreshSymbols} />
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
         </>
       )}

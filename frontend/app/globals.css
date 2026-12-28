@@ -861,3 +861,52 @@ body {
   animation: shimmer 1.6s ease-in-out infinite;
   border-radius: 2px;
 }
+
+/* Symbol combobox: search row at the top of the symbol menu. */
+.symbol-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 36px;
+  border-bottom: 1px solid var(--border-hi);
+}
+
+.symbol-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.symbol-search input::placeholder {
+  color: var(--text-dim);
+  text-transform: none;
+}
+
+/* A failed run (e.g. an invalid ticker): readable, red-accented, no crash. */
+.run-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 12px 14px;
+  border: 1px solid rgba(229, 83, 60, 0.35);
+  border-left: 2px solid var(--red);
+  background: rgba(229, 83, 60, 0.05);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.run-error svg {
+  color: var(--red);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
