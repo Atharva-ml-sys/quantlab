@@ -10,7 +10,15 @@ web.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _normalise_ticker(value: str) -> str:
+    """Tickers are stored upper-case ('reliance.ns' -> 'RELIANCE.NS')."""
+    value = value.strip().upper()
+    if not value:
+        raise ValueError("symbol must not be empty")
+    return value
 
 
 class SymbolInfo(BaseModel):
@@ -65,6 +73,11 @@ class BacktestRequest(BaseModel):
     start: str | None = Field(None, examples=["2023-01-01"])
     end: str | None = Field(None, examples=["2024-12-31"])
     initial_cash: float = Field(100_000.0, gt=0)
+
+    @field_validator("symbol")
+    @classmethod
+    def _symbol(cls, v: str) -> str:
+        return _normalise_ticker(v)
 
 
 class EquityPoint(BaseModel):
@@ -188,6 +201,11 @@ class PaperCreateRequest(BaseModel):
     strategy: str = Field("sma_crossover", examples=["sma_crossover"])
     params: dict[str, int] = Field(default_factory=lambda: {"short_window": 20, "long_window": 50})
     initial_cash: float = Field(100_000.0, gt=0)
+
+    @field_validator("symbol")
+    @classmethod
+    def _symbol(cls, v: str) -> str:
+        return _normalise_ticker(v)
 
 
 class PaperTradeRecord(BaseModel):

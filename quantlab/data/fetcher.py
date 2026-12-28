@@ -227,3 +227,17 @@ def fetch_ohlcv(
                 time.sleep(wait)
 
     raise FetchError(f"Failed to fetch {ticker} after {retries} attempts: {last_error}")
+
+def fetch_name(ticker: str) -> str | None:
+    """
+    Best-effort human-readable name for a ticker (e.g. 'Pidilite Industries
+    Limited'), or None if the data source doesn't have one. Never raises:
+    a missing name must not block loading the prices.
+    """
+    try:
+        info = yf.Ticker(ticker).info or {}
+    except Exception as exc:  # noqa: BLE001 — metadata is optional
+        logger.warning("Could not fetch name for %s: %s", ticker, exc)
+        return None
+    name = info.get("longName") or info.get("shortName")
+    return str(name).strip() or None if name else None

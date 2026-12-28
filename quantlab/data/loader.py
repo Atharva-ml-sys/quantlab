@@ -9,14 +9,32 @@ and an ON CONFLICT upsert. You can safely re-run a load to top up data.
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 
 import pandas as pd
-from sqlalchemy import text
+from sqlalchemy import column, table, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from quantlab.data.db import get_engine
-from quantlab.data.fetcher import fetch_ohlcv
+from quantlab.data.fetcher import fetch_name, fetch_ohlcv
 
 logger = logging.getLogger(__name__)
+
+# Lightweight handle on the candles table for the batched upsert below.
+_CANDLE_COLUMNS = ("symbol_id", "date", "open", "high", "low", "close", "adj_close", "volume")
+_candles = table("candles", *(column(c) for c in _CANDLE_COLUMNS))
+
+# Rows per INSERT statement. One round trip per batch instead of per row: on a
+# remote database that's the difference between ~40s and ~1s for 12 years.
+_UPSERT_BATCH_SIZE = 1000
+
+# Default history for bulk loads and on-demand fetches of new symbols.
+DEFAULT_HISTORY_START = "2015-01-01"
+
+
+def default_history_end() -> str:
+    """Tomorrow's date: yfinance treats `end` as exclusive, so this includes today."""
+    return (date.today() + timedelta(days=1)).isoformat()
 
 
 def upsert_symbol(
@@ -85,24 +103,16 @@ def upsert_candles(symbol_id: int, df: pd.DataFrame) -> int:
         for row in df.itertuples(index=False)
     ]
 
-    engine = get_engine()
-    sql = text(
-        """
-        insert into candles
-            (symbol_id, date, open, high, low, close, adj_close, volume)
-        values
-            (:symbol_id, :date, :open, :high, :low, :close, :adj_close, :volume)
-        on conflict (symbol_id, date) do update
-            set open      = excluded.open,
-                high      = excluded.high,
-                low       = excluded.low,
-                close     = excluded.close,
-                adj_close = excluded.adj_close,
-                volume    = excluded.volume
-        """
-    )
-    with engine.begin() as conn:
-        conn.execute(sql, records)
+    # Multi-row INSERT ... ON CONFLICT (symbol_id, date) DO UPDATE, in batches.
+    # Same semantics as a per-row upsert, a fraction of the round trips.
+    with get_engine().begin() as conn:
+        for i in range(0, len(records), _UPSERT_BATCH_SIZE):
+            stmt = pg_insert(_candles).values(records[i:i + _UPSERT_BATCH_SIZE])
+            stmt = stmt.on_conflict_do_update(
+                index_elements=["symbol_id", "date"],
+                set_={c: stmt.excluded[c] for c in _CANDLE_COLUMNS[2:]},
+            )
+            conn.execute(stmt)
 
     logger.info("Upserted %d candles for symbol_id=%d", len(records), symbol_id)
     return len(records)
@@ -126,4 +136,61 @@ def load_symbol(
     symbol_id = upsert_symbol(ticker, name=name, exchange=exchange, asset_type=asset_type)
     n = upsert_candles(symbol_id, df)
     logger.info("Loaded %s: %d candles into the database", ticker, n)
+    return n
+
+def has_candles(ticker: str) -> bool:
+    """True if the ticker is registered and has at least one stored candle."""
+    sql = text(
+        """
+        select exists (
+            select 1 from candles c
+            join symbols s on s.id = c.symbol_id
+            where s.ticker = :ticker
+        )
+        """
+    )
+    with get_engine().connect() as conn:
+        return bool(conn.execute(sql, {"ticker": ticker}).scalar_one())
+
+
+def infer_market(ticker: str) -> tuple[str | None, str]:
+    """Best-guess (exchange, asset_type) from a Yahoo ticker's suffix."""
+    if ticker.endswith(".NS"):
+        return "NSE", "equity"
+    if ticker.endswith(".BO"):
+        return "BSE", "equity"
+    if ticker.endswith("=X"):
+        return "FOREX", "forex"
+    return None, "equity"
+
+
+def ensure_symbol_loaded(ticker: str) -> int:
+    """
+    Make sure a ticker has history in the database, fetching it if not.
+
+    If any candles are already stored this does nothing and returns 0 — it
+    never re-fetches or tops up existing symbols. Otherwise it loads the full
+    default history (DEFAULT_HISTORY_START to today) through load_symbol and
+    returns the number of candles stored.
+
+    Raises:
+        FetchError: if the data source has nothing for the ticker (invalid or
+            delisted) or the data fails quality checks. Nothing is written in
+            that case: load_symbol fetches before it registers the symbol.
+    """
+    if has_candles(ticker):
+        return 0
+    exchange, asset_type = infer_market(ticker)
+    logger.info("%s not in database; fetching full history on demand", ticker)
+    n = load_symbol(
+        ticker,
+        start=DEFAULT_HISTORY_START,
+        end=default_history_end(),
+        exchange=exchange,
+        asset_type=asset_type,
+    )
+    # Fill in the company name once the data is safely stored (best effort).
+    name = fetch_name(ticker)
+    if name:
+        upsert_symbol(ticker, name=name, exchange=exchange, asset_type=asset_type)
     return n

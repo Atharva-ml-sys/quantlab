@@ -10,12 +10,11 @@ upserted in place.
 import logging
 import sys
 import time
-from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from quantlab.data.loader import load_symbol
+from quantlab.data.loader import DEFAULT_HISTORY_START, default_history_end, load_symbol
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
@@ -53,10 +52,8 @@ SYMBOLS = [
     ("EURUSD=X",      "Euro / US Dollar",               "FOREX", "forex"),
 ]
 
-START = "2015-01-01"
-# yfinance treats `end` as exclusive, so ask for tomorrow to include today's
-# candle if the market has already published it.
-END = (date.today() + timedelta(days=1)).isoformat()
+START = DEFAULT_HISTORY_START
+END = default_history_end()   # tomorrow: yfinance's end is exclusive
 
 
 def main() -> None:

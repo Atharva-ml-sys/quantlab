@@ -10,6 +10,7 @@ tested library code.
 
 from __future__ import annotations
 
+import pandas as pd
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -33,6 +34,8 @@ from quantlab.api.schemas import (
     MetricsResponse,
     TradeRecord,
 )
+from quantlab.data.fetcher import FetchError
+from quantlab.data.loader import ensure_symbol_loaded
 from quantlab.data.reader import load_candles
 from quantlab.engine.costs import IndianEquityCostModel
 from quantlab.engine.engine import Engine
@@ -162,6 +165,45 @@ def _param_label(strategy_key: str, param_key: str | None) -> str | None:
     return param_key
 
 
+def _fetch_if_missing(symbol: str) -> int:
+    """
+    Fetch and store a symbol's full history if it isn't in the database.
+
+    Returns the number of candles fetched (0 if it was already there). A
+    ticker the data source has nothing for, or whose data fails the quality
+    checks, becomes a 400 rather than a 500.
+    """
+    try:
+        return ensure_symbol_loaded(symbol)
+    except FetchError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not fetch data for {symbol} — it may be delisted or invalid. ({exc})",
+        )
+
+
+def _load_candles_or_fetch(symbol: str, start: str | None, end: str | None):
+    """
+    Load candles for a user-requested symbol, fetching it on demand if new.
+
+    Symbols already in the database take the fast path: one query, exactly as
+    before. Only when that comes back empty do we check whether the symbol is
+    missing altogether and, if so, fetch its history and load again.
+    """
+    candles = load_candles(symbol, start=start, end=end)
+    if not candles.empty:
+        return candles
+
+    if _fetch_if_missing(symbol):
+        candles = load_candles(symbol, start=start, end=end)
+    if candles.empty:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No data for {symbol} in the requested date range",
+        )
+    return candles
+
+
 @app.get("/", response_model=HealthResponse)
 def health() -> HealthResponse:
     """Liveness check — confirms the API is up."""
@@ -175,8 +217,9 @@ def get_symbols() -> list[SymbolInfo]:
     return [
         SymbolInfo(
             ticker=row["ticker"],
-            name=row["name"],
-            exchange=row["exchange"],
+            # NULL columns come back from pandas as NaN, which isn't a str.
+            name=row["name"] if pd.notna(row["name"]) else None,
+            exchange=row["exchange"] if pd.notna(row["exchange"]) else None,
             asset_type=row["asset_type"],
         )
         for _, row in df.iterrows()
@@ -196,10 +239,11 @@ def _to_equity_points(curve) -> list[EquityPoint]:
 
 @app.post("/api/backtest", response_model=BacktestResponse)
 def run_backtest(req: BacktestRequest) -> BacktestResponse:
-    """Run a full backtest and return equity curves, metrics, and comparison."""
-    candles = load_candles(req.symbol, start=req.start, end=req.end)
-    if candles.empty:
-        raise HTTPException(status_code=404, detail=f"No data for {req.symbol}")
+    """
+    Run a full backtest and return equity curves, metrics, and comparison.
+    Symbols not yet in the database are fetched on demand first.
+    """
+    candles = _load_candles_or_fetch(req.symbol, req.start, req.end)
 
     try:
         strategy = build_strategy(req.symbol, req.strategy, req.params)
@@ -268,9 +312,7 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
     except StrategyError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-    candles = load_candles(req.symbol, start=req.start, end=req.end)
-    if candles.empty:
-        raise HTTPException(status_code=404, detail=f"No data for {req.symbol}")
+    candles = _load_candles_or_fetch(req.symbol, req.start, req.end)
 
     cost_model = IndianEquityCostModel(slippage=0.0005)
     cash = req.initial_cash
@@ -407,11 +449,16 @@ def _to_paper_response(row: dict) -> PaperPortfolioResponse:
 
 @app.post("/api/paper/create", response_model=PaperPortfolioResponse)
 def paper_create(req: PaperCreateRequest) -> PaperPortfolioResponse:
-    """Create a new paper trading portfolio, for any strategy."""
+    """
+    Create a new paper trading portfolio, for any strategy. The symbol's
+    history is fetched on demand if it isn't stored yet, since each step
+    computes its signal from that history.
+    """
     try:
         build_strategy(req.symbol, req.strategy, req.params)   # reject bad params early
     except StrategyError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    _fetch_if_missing(req.symbol)
     row = create_portfolio(req.symbol, req.strategy, req.params, req.initial_cash)
     return _to_paper_response(row)
 
