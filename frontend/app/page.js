@@ -69,8 +69,7 @@ export default function Home() {
       symbol,
       strategy: strategyKey,
       params,
-      start: "2023-01-01",
-      end: "2024-12-31",
+      // No start/end: the backend treats missing dates as "full history".
       initial_cash: 100000,
     };
 
