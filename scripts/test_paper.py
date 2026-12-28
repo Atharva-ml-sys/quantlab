@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from quantlab.api.factory import build_strategy
 from quantlab.paper.engine import PaperState, step_paper_portfolio
 
 logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
@@ -27,7 +28,8 @@ def main() -> None:
     print(f"\nPaper trading step on {SYMBOL}")
     print(f"Starting: ₹{state.cash:,.0f} cash, {state.quantity:.0f} shares\n")
 
-    result = step_paper_portfolio(state)
+    strategy = build_strategy(state.symbol, state.strategy, state.params)
+    result = step_paper_portfolio(state, strategy)
 
     print("=" * 50)
     print("STEP RESULT")

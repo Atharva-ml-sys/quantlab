@@ -25,6 +25,15 @@ class Strategy(ABC):
     place, or None to do nothing.
     """
 
+    # Validation metadata, read by the walk-forward and sensitivity code.
+    # `sweep_params` names the two constructor parameters to vary (heatmap
+    # rows, then columns); each grid gives the values tried for each of them,
+    # in the same order. Other parameters stay fixed at the user's values.
+    # Strategies with nothing to tune leave all three empty.
+    sweep_params: tuple[str, ...] = ()
+    sensitivity_grid: tuple[list[int], ...] = ()
+    walkforward_grid: tuple[list[int], ...] = ()
+
     def __init__(self, symbol: str) -> None:
         self.symbol = symbol
 

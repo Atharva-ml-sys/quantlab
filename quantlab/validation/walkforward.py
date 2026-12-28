@@ -15,12 +15,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from itertools import product
+from typing import Callable
 
 import pandas as pd
 
 from quantlab.analytics.metrics import compute_metrics
 from quantlab.engine.costs import CostModel
 from quantlab.engine.engine import Engine
+from quantlab.strategies.base import Strategy
 from quantlab.strategies.builtin import SmaCrossover
 
 
@@ -33,7 +35,7 @@ class Fold:
     train_end: pd.Timestamp
     test_start: pd.Timestamp
     test_end: pd.Timestamp
-    best_params: tuple[int, int]
+    best_params: tuple[int, ...]
     in_sample_return: float
     out_of_sample_return: float
 
@@ -96,7 +98,7 @@ class WalkForwardResult:
             f"  {'-'*5} {'-'*8}  {'-'*10}  {'-'*11}",
         ]
         for f in self.folds:
-            p = f"{f.best_params[0]}/{f.best_params[1]}"
+            p = "/".join(str(v) for v in f.best_params) or "-"
             lines.append(
                 f"  {f.fold_index:<5} {p:>8}  {f.in_sample_return:>+9.2f}%  "
                 f"{f.out_of_sample_return:>+10.2f}%"
@@ -104,13 +106,9 @@ class WalkForwardResult:
         return "\n".join(lines)
 
 
-def _return_pct(candles: pd.DataFrame, params: tuple[int, int],
-                cost_model: CostModel, cash: float, symbol: str) -> float:
-    """Run one SMA backtest and return its total return percentage."""
-    short, long = params
-    if len(candles) <= long:          # not enough data to form the long SMA
-        return 0.0
-    strategy = SmaCrossover(symbol, short_window=short, long_window=long)
+def _return_pct(candles: pd.DataFrame, strategy: Strategy,
+                cost_model: CostModel, cash: float) -> float:
+    """Run one backtest and return its total return percentage."""
     result = Engine(strategy, cost_model, cash).run(candles)
     return compute_metrics(result.equity_curve).total_return_pct
 
@@ -124,20 +122,41 @@ def walk_forward(
     train_size: int = 200,
     test_size: int = 80,
     step: int = 80,
+    make_strategy: Callable[[dict], Strategy] | None = None,
+    param_names: tuple[str, ...] = ("short_window", "long_window"),
 ) -> WalkForwardResult:
     """
     Run rolling walk-forward analysis.
 
     Args:
         candles:    full candle history, ascending by date
-        param_grid: list of (short, long) SMA combinations to search
+        param_grid: list of value tuples to search, one value per name in
+                    `param_names` (default: (short, long) SMA windows)
         train_size: candles per training window
         test_size:  candles per test window (immediately after train)
         step:       how far the window rolls forward each fold
+        make_strategy: builds a strategy from a {name: value} dict; raises
+                    ValueError for invalid combinations, which are skipped.
+                    Defaults to the SMA crossover.
+        param_names: the parameter each position in a grid tuple sets
 
     On each fold: search param_grid on the train slice, keep the best by return,
     then evaluate those params on the test slice.
     """
+    if make_strategy is None:
+        make_strategy = lambda params: SmaCrossover(symbol, **params)  # noqa: E731
+
+    def build(values: tuple[int, ...]) -> Strategy | None:
+        try:
+            return make_strategy(dict(zip(param_names, values)))
+        except ValueError:
+            return None
+
+    # Drop combinations the strategy rejects (e.g. fast >= slow) up front.
+    param_grid = [p for p in param_grid if build(p) is not None]
+    if not param_grid:
+        raise ValueError("walk-forward grid has no valid parameter combinations")
+
     candles = candles.sort_values("date").reset_index(drop=True)
     result = WalkForwardResult()
 
@@ -151,12 +170,12 @@ def walk_forward(
         best_params = param_grid[0]
         best_return = float("-inf")
         for params in param_grid:
-            r = _return_pct(train, params, cost_model, cash, symbol)
+            r = _return_pct(train, build(params), cost_model, cash)
             if r > best_return:
                 best_return, best_params = r, params
 
         # Evaluate the winner on the unseen test window.
-        oos_return = _return_pct(test, best_params, cost_model, cash, symbol)
+        oos_return = _return_pct(test, build(best_params), cost_model, cash)
 
         result.folds.append(Fold(
             fold_index=fold_index,

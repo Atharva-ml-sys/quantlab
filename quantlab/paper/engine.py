@@ -19,6 +19,7 @@ import yfinance as yf
 from quantlab.data.reader import load_candles
 from quantlab.engine.costs import IndianEquityCostModel
 from quantlab.engine.portfolio import Side
+from quantlab.strategies.base import Strategy
 
 
 @dataclass
@@ -62,27 +63,35 @@ def _latest_price(symbol: str) -> float | None:
         return None
 
 
-def _sma_signal(prices: pd.Series, short: int, long: int) -> str:
+def _strategy_signal(strategy: Strategy, prices: pd.Series) -> str:
     """
-    Return the current SMA-crossover signal from a price series.
+    Return the strategy's current target position from a price series.
 
-    'buy' when the short SMA is above the long SMA (uptrend), 'sell' when it is
-    below, 'hold' when there isn't enough data to decide.
+    Replays the strategy over every price, tracking whether it would be long
+    (its own buy/sell orders flip a virtual position). 'buy' means the
+    strategy wants to be in the market now, 'sell' that it wants to be out,
+    'hold' that it hasn't made a decision yet (not enough data). Using the
+    target position, not just the last bar's order, means a portfolio created
+    mid-trend joins the position the strategy already holds.
     """
-    if len(prices) < long:
+    strategy.reset()
+    held = 0.0
+    decided = False
+    for price in prices:
+        order = strategy.on_candle(pd.Series({"close": float(price)}), held)
+        if order is not None:
+            decided = True
+            held = 1.0 if order.side == Side.BUY else 0.0
+    if not decided:
         return "hold"
-    short_sma = prices.rolling(short).mean().iloc[-1]
-    long_sma = prices.rolling(long).mean().iloc[-1]
-    if pd.isna(short_sma) or pd.isna(long_sma):
-        return "hold"
-    return "buy" if short_sma > long_sma else "sell"
+    return "buy" if held > 0 else "sell"
 
 
-def step_paper_portfolio(state: PaperState) -> StepResult:
+def step_paper_portfolio(state: PaperState, strategy: Strategy) -> StepResult:
     """
     Advance a paper portfolio by one live price observation.
 
-    Fetches the latest price, computes the strategy signal from stored history
+    Fetches the latest price, computes `strategy`'s signal from stored history
     plus that price, and buys, sells, or holds accordingly against the virtual
     portfolio. Costs are applied through the same Indian equity cost model the
     backtest uses, so paper results stay comparable to backtested ones.
@@ -102,10 +111,7 @@ def step_paper_portfolio(state: PaperState) -> StepResult:
     history = candles["close"].astype(float) if not candles.empty else pd.Series(dtype=float)
     prices = pd.concat([history, pd.Series([price])], ignore_index=True)
 
-    # Only the SMA crossover is supported for paper trading for now.
-    short = int(state.params.get("short_window", 20))
-    long = int(state.params.get("long_window", 50))
-    signal = _sma_signal(prices, short, long)
+    signal = _strategy_signal(strategy, prices)
 
     cost_model = IndianEquityCostModel(slippage=0.0005)
     cash, qty, avg = state.cash, state.quantity, state.avg_price

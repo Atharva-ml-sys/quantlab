@@ -24,7 +24,7 @@ from fastapi import FastAPI, HTTPException
 
 from quantlab.analytics.benchmark import compare_to_benchmark, run_benchmark
 from quantlab.analytics.metrics import compute_metrics
-from quantlab.api.factory import StrategyError, build_strategy
+from quantlab.api.factory import StrategyError, build_strategy, strategy_class
 from quantlab.api.schemas import (
     BacktestRequest,
     BacktestResponse,
@@ -43,7 +43,6 @@ from quantlab.validation.regimes import regime_analysis
 from quantlab.validation.sensitivity import parameter_sweep
 from quantlab.validation.verdict import build_verdict
 from quantlab.validation.walkforward import walk_forward
-from quantlab.strategies.builtin import SmaCrossover
 from quantlab.api.schemas import ValidationResponse, WalkForwardFold
 from quantlab.paper.engine import step_paper_portfolio
 from quantlab.paper.store import (
@@ -97,12 +96,70 @@ STRATEGIES = [
         ],
     ),
     StrategyInfo(
+        key="rsi_reversion",
+        name="RSI Mean Reversion",
+        description=(
+            "Buys when RSI drops below the oversold level, exits when it rises "
+            "above the overbought level. Bets that stretched moves snap back."
+        ),
+        parameters=[
+            ParameterInfo(key="period", label="RSI period",
+                          default=14, min_value=2, max_value=50),
+            ParameterInfo(key="oversold", label="Oversold",
+                          default=30, min_value=5, max_value=50),
+            ParameterInfo(key="overbought", label="Overbought",
+                          default=70, min_value=50, max_value=95),
+        ],
+    ),
+    StrategyInfo(
+        key="macd_crossover",
+        name="MACD Crossover",
+        description=(
+            "Goes long when the MACD line crosses above its signal line, exits "
+            "when it crosses back below. A momentum trend follower."
+        ),
+        parameters=[
+            ParameterInfo(key="fast", label="Fast EMA",
+                          default=12, min_value=2, max_value=50),
+            ParameterInfo(key="slow", label="Slow EMA",
+                          default=26, min_value=5, max_value=100),
+            ParameterInfo(key="signal", label="Signal EMA",
+                          default=9, min_value=2, max_value=50),
+        ],
+    ),
+    StrategyInfo(
+        key="bollinger_reversion",
+        name="Bollinger Mean Reversion",
+        description=(
+            "Buys when the close drops below the lower Bollinger band, exits "
+            "when it climbs back above the middle band (the moving average)."
+        ),
+        parameters=[
+            ParameterInfo(key="period", label="Band period",
+                          default=20, min_value=2, max_value=100),
+            ParameterInfo(key="num_std", label="Band width (std devs)",
+                          default=2, min_value=1, max_value=4),
+        ],
+    ),
+    StrategyInfo(
         key="buy_and_hold",
         name="Buy & Hold",
         description="Buys on the first candle and holds. The baseline to beat.",
         parameters=[],
     ),
 ]
+
+
+def _param_label(strategy_key: str, param_key: str | None) -> str | None:
+    """Human label for a strategy parameter, as shown in the frontend form."""
+    if param_key is None:
+        return None
+    for info in STRATEGIES:
+        if info.key == strategy_key:
+            for p in info.parameters:
+                if p.key == param_key:
+                    return p.label
+    return param_key
 
 
 @app.get("/", response_model=HealthResponse)
@@ -201,13 +258,15 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
     regimes) and return each result plus the combined robustness verdict.
 
     This is compute-heavy — it runs many backtests — so responses take a few
-    seconds. Currently supports the SMA crossover strategy.
+    seconds. Works for every strategy: each declares which two parameters the
+    walk-forward search and the sensitivity heatmap vary (see Strategy); any
+    other parameters stay at the values in the request.
     """
-    if req.strategy != "sma_crossover":
-        raise HTTPException(
-            status_code=400,
-            detail="Validation currently supports only sma_crossover.",
-        )
+    try:
+        cls = strategy_class(req.strategy)
+        build_strategy(req.symbol, req.strategy, req.params)   # reject bad params early
+    except StrategyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
     candles = load_candles(req.symbol, start=req.start, end=req.end)
     if candles.empty:
@@ -215,27 +274,36 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
 
     cost_model = IndianEquityCostModel(slippage=0.0005)
     cash = req.initial_cash
-    short = int(req.params.get("short_window", 20))
-    long = int(req.params.get("long_window", 50))
 
-    # 1. Walk-forward
-    grid = [(s, l) for s, l in product([10, 15, 20, 25], [40, 50, 60]) if s < l]
+    def make_strategy(overrides: dict | None = None):
+        """The requested strategy, with some params optionally overridden."""
+        return build_strategy(req.symbol, req.strategy, {**req.params, **(overrides or {})})
+
+    sweep = cls.sweep_params            # e.g. ("period", "oversold"); () if none
+    row_param = sweep[0] if sweep else None
+    col_param = sweep[1] if sweep else None
+
+    # 1. Walk-forward: search the strategy's grid on each training window.
+    grid = list(product(*cls.walkforward_grid)) if sweep else [()]
     wf = walk_forward(candles, req.symbol, cost_model, cash, grid,
-                      train_size=200, test_size=80, step=80)
+                      train_size=200, test_size=80, step=80,
+                      make_strategy=make_strategy, param_names=sweep)
 
     # 2. Monte Carlo
-    result = Engine(SmaCrossover(req.symbol, short, long), cost_model, cash).run(candles)
+    result = Engine(make_strategy(), cost_model, cash).run(candles)
     orig_return = compute_metrics(result.equity_curve).total_return_pct
     mc = monte_carlo(result.trades, orig_return, n_simulations=2000)
 
-    # 3. Sensitivity
+    # 3. Sensitivity: sweep the strategy's two main params.
+    rows, cols = cls.sensitivity_grid if sweep else ([], [])
     sens = parameter_sweep(candles, req.symbol, cost_model, cash,
-                           shorts=[5, 10, 15, 20, 25, 30], longs=[40, 50, 60, 70, 80])
+                           shorts=rows, longs=cols, make_strategy=make_strategy,
+                           row_param=row_param or "", col_param=col_param or "")
 
     # 4. Regimes
     reg = regime_analysis(
         candles, req.symbol,
-        strategy_factory=lambda: SmaCrossover(req.symbol, short, long),
+        strategy_factory=make_strategy,
         cost_model=cost_model, cash=cash, window=60,
     )
 
@@ -270,6 +338,8 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
         mc_prob_profit=mc.prob_profit,
         sens_shorts=sens.shorts,
         sens_longs=sens.longs,
+        sens_row_param=_param_label(req.strategy, row_param),
+        sens_col_param=_param_label(req.strategy, col_param),
         sens_surface=surface,
         sens_profitable_pct=sens.profitable_fraction,
         sens_best_params=list(sens.best_params),
@@ -337,9 +407,11 @@ def _to_paper_response(row: dict) -> PaperPortfolioResponse:
 
 @app.post("/api/paper/create", response_model=PaperPortfolioResponse)
 def paper_create(req: PaperCreateRequest) -> PaperPortfolioResponse:
-    """Create a new paper trading portfolio."""
-    if req.strategy != "sma_crossover":
-        raise HTTPException(status_code=400, detail="Paper trading supports only sma_crossover.")
+    """Create a new paper trading portfolio, for any strategy."""
+    try:
+        build_strategy(req.symbol, req.strategy, req.params)   # reject bad params early
+    except StrategyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     row = create_portfolio(req.symbol, req.strategy, req.params, req.initial_cash)
     return _to_paper_response(row)
 
@@ -370,7 +442,11 @@ def paper_step(portfolio_id: str) -> PaperStepResponse:
         raise HTTPException(status_code=404, detail="Portfolio not found")
 
     state = row_to_state(row)
-    result = step_paper_portfolio(state)
+    try:
+        strategy = build_strategy(state.symbol, state.strategy, state.params)
+    except StrategyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    result = step_paper_portfolio(state, strategy)
 
     # Determine which side (if any) was traded, for the trade log.
     side = None

@@ -156,8 +156,12 @@ class ValidationResponse(BaseModel):
     mc_prob_profit: float
 
     # Sensitivity
+    # Row/column values of the two swept params (SMA-era names kept for
+    # compatibility) and those params' labels; labels are None if nothing swept.
     sens_shorts: list[int]
     sens_longs: list[int]
+    sens_row_param: str | None = None
+    sens_col_param: str | None = None
     sens_surface: list[list[float | None]]   # returns grid; None = invalid cell
     sens_profitable_pct: float
     sens_best_params: list[int]

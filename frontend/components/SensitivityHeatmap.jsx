@@ -33,6 +33,9 @@ function colorForValue(value, scale) {
 
 export default function SensitivityHeatmap({ validation, loading, error }) {
   const hasData = validation?.sens_surface?.length > 0;
+  // Which two strategy params the grid sweeps (rows, then columns).
+  const rowLabel = validation?.sens_row_param || "short window";
+  const colLabel = validation?.sens_col_param || "long window";
 
   let scale = 1;
   if (hasData) {
@@ -44,7 +47,10 @@ export default function SensitivityHeatmap({ validation, loading, error }) {
     <div className="panel p4">
       <div className="panel-head">
         <div className="panel-title">
-          Parameter sensitivity <span className="accent">/ return surface</span>
+          Parameter sensitivity{" "}
+          <span className="accent">
+            / {hasData ? `${rowLabel} × ${colLabel}` : "return surface"}
+          </span>
         </div>
         {hasData && (
           <div className={`tag ${validation.sens_profitable_pct >= 50 ? "good" : "bad"}`}>
@@ -59,7 +65,9 @@ export default function SensitivityHeatmap({ validation, loading, error }) {
         <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">{error}</div>
       ) : !hasData ? (
         <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">
-          Run a backtest, then validate to see the sensitivity surface.
+          {validation
+            ? "This strategy has no parameters to sweep."
+            : "Run a backtest, then validate to see the sensitivity surface."}
         </div>
       ) : (
         <div
@@ -86,7 +94,7 @@ export default function SensitivityHeatmap({ validation, loading, error }) {
                     className="hm-cell"
                     key={`${rowIdx}-${colIdx}`}
                     style={{ background: colorForValue(v, scale) }}
-                    title={`short ${s} / long ${validation.sens_longs[colIdx]}: ${v.toFixed(1)}%`}
+                    title={`${rowLabel} ${s} / ${colLabel} ${validation.sens_longs[colIdx]}: ${v.toFixed(1)}%`}
                   >
                     {Math.round(v)}
                   </div>

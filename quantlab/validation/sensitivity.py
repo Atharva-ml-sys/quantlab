@@ -12,6 +12,7 @@ isolated green cell in a red field is an overfitting red flag.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -19,18 +20,27 @@ import pandas as pd
 from quantlab.analytics.metrics import compute_metrics
 from quantlab.engine.costs import CostModel
 from quantlab.engine.engine import Engine
+from quantlab.strategies.base import Strategy
 from quantlab.strategies.builtin import SmaCrossover
 
 
 @dataclass
 class SensitivityResult:
-    """A grid of returns across short/long SMA combinations."""
+    """
+    A grid of returns across combinations of two strategy parameters.
 
-    shorts: list[int]
-    longs: list[int]
+    `shorts` and `longs` keep their SMA-era names for compatibility, but hold
+    the row and column values of whichever two parameters were swept; their
+    names are in `row_param` and `col_param`.
+    """
+
+    shorts: list[int]            # row parameter values
+    longs: list[int]             # column parameter values
     returns: np.ndarray          # shape (len(shorts), len(longs)); NaN = invalid
-    best_params: tuple[int, int]
+    best_params: tuple[int, ...]  # (row value, col value); empty if nothing swept
     best_return: float
+    row_param: str = "short_window"
+    col_param: str = "long_window"
 
     @property
     def profitable_fraction(self) -> float:
@@ -43,6 +53,8 @@ class SensitivityResult:
     @property
     def neighbours_of_best(self) -> list[float]:
         """Returns of the cells adjacent to the best cell (for island check)."""
+        if not self.best_params:
+            return []
         si = self.shorts.index(self.best_params[0])
         li = self.longs.index(self.best_params[1])
         out = []
@@ -62,10 +74,10 @@ class SensitivityResult:
         neigh_profitable = (
             sum(1 for v in neigh if v > 0) / len(neigh) * 100 if neigh else 0.0
         )
+        best = "/".join(str(v) for v in self.best_params) or "n/a"
         lines = [
             f"  Grid size              : {len(self.shorts)} x {len(self.longs)}",
-            f"  Best params            : {self.best_params[0]}/{self.best_params[1]}"
-            f" ({self.best_return:+.2f}%)",
+            f"  Best params            : {best} ({self.best_return:+.2f}%)",
             f"  Profitable cells       : {self.profitable_fraction:.0f}%",
             f"  Best's neighbours +ve  : {neigh_profitable:.0f}%",
         ]
@@ -79,7 +91,7 @@ class SensitivityResult:
 
     def text_grid(self) -> str:
         """A compact ASCII heatmap for the terminal."""
-        header = "  short\\long " + "".join(f"{l:>8}" for l in self.longs)
+        header = f"  {self.row_param}\\{self.col_param} " + "".join(f"{l:>8}" for l in self.longs)
         rows = [header]
         for i, s in enumerate(self.shorts):
             cells = []
@@ -94,6 +106,11 @@ class SensitivityResult:
         return "\n".join(rows)
 
 
+def _sma_from_params(symbol: str) -> Callable[[dict], Strategy]:
+    """Default strategy builder: the SMA crossover, for existing callers."""
+    return lambda params: SmaCrossover(symbol, **params)
+
+
 def parameter_sweep(
     candles: pd.DataFrame,
     symbol: str,
@@ -101,22 +118,32 @@ def parameter_sweep(
     cash: float,
     shorts: list[int],
     longs: list[int],
+    make_strategy: Callable[[dict], Strategy] | None = None,
+    row_param: str = "short_window",
+    col_param: str = "long_window",
 ) -> SensitivityResult:
     """
-    Run a backtest for every valid (short, long) combination and collect the
-    total return of each into a grid.
+    Run a backtest for every valid (row, col) parameter combination and
+    collect the total return of each into a grid.
 
-    Combinations where short >= long are invalid and stored as NaN.
+    `make_strategy` builds a strategy from a {row_param: r, col_param: c} dict
+    and raises ValueError for invalid combinations (e.g. short >= long), which
+    are stored as NaN. It defaults to the SMA crossover. Empty value lists
+    (a strategy with nothing to tune) give an empty grid.
     """
+    if make_strategy is None:
+        make_strategy = _sma_from_params(symbol)
+
     returns = np.full((len(shorts), len(longs)), np.nan)
     best_return = float("-inf")
-    best_params = (shorts[0], longs[-1])
+    best_params: tuple[int, ...] = (shorts[0], longs[-1]) if shorts and longs else ()
 
     for i, s in enumerate(shorts):
         for j, l in enumerate(longs):
-            if s >= l or len(candles) <= l:
+            try:
+                strategy = make_strategy({row_param: s, col_param: l})
+            except ValueError:
                 continue
-            strategy = SmaCrossover(symbol, short_window=s, long_window=l)
             result = Engine(strategy, cost_model, cash).run(candles)
             r = compute_metrics(result.equity_curve).total_return_pct
             returns[i, j] = r
@@ -126,6 +153,7 @@ def parameter_sweep(
     return SensitivityResult(
         shorts=shorts, longs=longs, returns=returns,
         best_params=best_params, best_return=best_return,
+        row_param=row_param, col_param=col_param,
     )
 
 
@@ -151,8 +179,8 @@ def plot_heatmap(result: SensitivityResult, title: str, output_path) -> None:
     ax.set_xticklabels(result.longs, color=MUTED)
     ax.set_yticks(range(len(result.shorts)))
     ax.set_yticklabels(result.shorts, color=MUTED)
-    ax.set_xlabel("long window", color=MUTED)
-    ax.set_ylabel("short window", color=MUTED)
+    ax.set_xlabel(result.col_param.replace("_", " "), color=MUTED)
+    ax.set_ylabel(result.row_param.replace("_", " "), color=MUTED)
     ax.set_title(title, color=TEXT, fontsize=12, pad=12, loc="left")
 
     # Annotate each cell with its return.
