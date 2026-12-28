@@ -10,6 +10,7 @@ import VerdictPanel from "@/components/VerdictPanel";
 import PaperTradingView from "@/components/PaperTradingView";
 import { getSymbols, getStrategies, runBacktest, runValidation, ApiError } from "@/lib/api";
 import { fmtDateRange } from "@/lib/format";
+import { useStrategySelection } from "@/lib/useStrategySelection";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
@@ -19,8 +20,8 @@ export default function Home() {
   const [symbols, setSymbols] = useState([]);
   const [strategies, setStrategies] = useState([]);
   const [symbol, setSymbol] = useState(DEFAULT_SYMBOL);
-  const [strategyKey, setStrategyKey] = useState(DEFAULT_STRATEGY);
-  const [params, setParams] = useState({ short_window: 20, long_window: 50 });
+  const { strategyKey, strategy, params, changeStrategy, changeParam } =
+    useStrategySelection(strategies, DEFAULT_STRATEGY);
 
   const [bootError, setBootError] = useState(null);
   const [backtestLoading, setBacktestLoading] = useState(false);
@@ -38,25 +39,6 @@ export default function Home() {
         setStrategies(strats);
       })
       .catch((e) => setBootError(e instanceof ApiError ? e.message : "Failed to load."));
-  }, []);
-
-  const strategy = strategies.find((s) => s.key === strategyKey);
-
-  const handleStrategyChange = useCallback(
-    (key) => {
-      setStrategyKey(key);
-      const s = strategies.find((s) => s.key === key);
-      if (s) {
-        const defaults = {};
-        s.parameters.forEach((p) => (defaults[p.key] = p.default));
-        setParams(defaults);
-      }
-    },
-    [strategies]
-  );
-
-  const handleParamChange = useCallback((key, value) => {
-    setParams((prev) => ({ ...prev, [key]: value }));
   }, []);
 
   const handleRun = useCallback(async () => {
@@ -112,10 +94,10 @@ export default function Home() {
         symbol={symbol}
         onSymbolChange={setSymbol}
         strategyKey={strategyKey}
-        onStrategyChange={handleStrategyChange}
+        onStrategyChange={changeStrategy}
         strategy={strategy}
         params={params}
-        onParamChange={handleParamChange}
+        onParamChange={changeParam}
         onRun={handleRun}
         loading={backtestLoading}
         statusText={statusText}
@@ -156,7 +138,7 @@ export default function Home() {
         </>
       ) : (
         <>
-          <PaperTradingView symbols={symbols} />
+          <PaperTradingView symbols={symbols} strategies={strategies} />
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
         </>
       )}

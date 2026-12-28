@@ -2,15 +2,18 @@
 
 import { Plus, Loader2 } from "lucide-react";
 import Dropdown from "./Dropdown";
+import StrategyFields from "./StrategyFields";
 
 export default function PaperCreatePanel({
   symbols,
   symbol,
   onSymbolChange,
-  shortWindow,
-  longWindow,
-  onShortWindowChange,
-  onLongWindowChange,
+  strategies,
+  strategyKey,
+  onStrategyChange,
+  strategy,
+  params,
+  onParamChange,
   initialCash,
   onInitialCashChange,
   onCreate,
@@ -34,33 +37,16 @@ export default function PaperCreatePanel({
             getLabel={(o) => o.ticker}
             disabled={loading}
           />
-          <label className="field">
-            <span className="label">Strategy</span>
-            <span className="mono text-text-hi">SMA Crossover</span>
-          </label>
-          <label className="field">
-            <span className="label">Short</span>
-            <input
-              type="number"
-              min={2}
-              max={100}
-              value={shortWindow}
-              disabled={loading}
-              onChange={(e) => onShortWindowChange(Number(e.target.value))}
-            />
-          </label>
-          <label className="field">
-            <span className="label">Long</span>
-            <input
-              type="number"
-              min={5}
-              max={250}
-              value={longWindow}
-              disabled={loading}
-              onChange={(e) => onLongWindowChange(Number(e.target.value))}
-            />
-          </label>
-          <label className="field">
+          <StrategyFields
+            strategies={strategies}
+            strategyKey={strategyKey}
+            onStrategyChange={onStrategyChange}
+            strategy={strategy}
+            params={params}
+            onParamChange={onParamChange}
+            disabled={loading}
+          />
+          <label className="field cash-field">
             <span className="label">Cash</span>
             <input
               type="number"

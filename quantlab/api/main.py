@@ -97,7 +97,7 @@ STRATEGIES = [
     ),
     StrategyInfo(
         key="rsi_reversion",
-        name="RSI Mean Reversion",
+        name="RSI Reversion",
         description=(
             "Buys when RSI drops below the oversold level, exits when it rises "
             "above the overbought level. Bets that stretched moves snap back."
@@ -129,15 +129,15 @@ STRATEGIES = [
     ),
     StrategyInfo(
         key="bollinger_reversion",
-        name="Bollinger Mean Reversion",
+        name="Bollinger Reversion",
         description=(
             "Buys when the close drops below the lower Bollinger band, exits "
             "when it climbs back above the middle band (the moving average)."
         ),
         parameters=[
-            ParameterInfo(key="period", label="Band period",
+            ParameterInfo(key="period", label="Period",
                           default=20, min_value=2, max_value=100),
-            ParameterInfo(key="num_std", label="Band width (std devs)",
+            ParameterInfo(key="num_std", label="Std devs",
                           default=2, min_value=1, max_value=4),
         ],
     ),

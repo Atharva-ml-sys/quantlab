@@ -11,18 +11,19 @@ import {
   stepPaperPortfolio,
   ApiError,
 } from "@/lib/api";
+import { useStrategySelection } from "@/lib/useStrategySelection";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 
-export default function PaperTradingView({ symbols }) {
+export default function PaperTradingView({ symbols, strategies }) {
   const [portfolios, setPortfolios] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [bootLoading, setBootLoading] = useState(true);
   const [bootError, setBootError] = useState(null);
 
   const [symbol, setSymbol] = useState(DEFAULT_SYMBOL);
-  const [shortWindow, setShortWindow] = useState(20);
-  const [longWindow, setLongWindow] = useState(50);
+  const { strategyKey, strategy, params, changeStrategy, changeParam } =
+    useStrategySelection(strategies);
   const [initialCash, setInitialCash] = useState(100000);
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState(null);
@@ -46,8 +47,8 @@ export default function PaperTradingView({ symbols }) {
     try {
       const portfolio = await createPaperPortfolio({
         symbol,
-        strategy: "sma_crossover",
-        params: { short_window: shortWindow, long_window: longWindow },
+        strategy: strategyKey,
+        params,
         initial_cash: initialCash,
       });
       setPortfolios((prev) => [portfolio, ...prev]);
@@ -58,7 +59,7 @@ export default function PaperTradingView({ symbols }) {
     } finally {
       setCreateLoading(false);
     }
-  }, [symbol, shortWindow, longWindow, initialCash]);
+  }, [symbol, strategyKey, params, initialCash]);
 
   const handleStep = useCallback(async () => {
     if (!selectedId) return;
@@ -94,10 +95,12 @@ export default function PaperTradingView({ symbols }) {
           symbols={symbols}
           symbol={symbol}
           onSymbolChange={setSymbol}
-          shortWindow={shortWindow}
-          longWindow={longWindow}
-          onShortWindowChange={setShortWindow}
-          onLongWindowChange={setLongWindow}
+          strategies={strategies}
+          strategyKey={strategyKey}
+          onStrategyChange={changeStrategy}
+          strategy={strategy}
+          params={params}
+          onParamChange={changeParam}
           initialCash={initialCash}
           onInitialCashChange={setInitialCash}
           onCreate={handleCreate}
@@ -113,6 +116,7 @@ export default function PaperTradingView({ symbols }) {
           <>
             <PaperPortfolioPanel
               portfolio={selectedPortfolio}
+              strategies={strategies}
               onStep={handleStep}
               stepLoading={stepLoading}
               stepStatus={stepStatus}
@@ -126,7 +130,12 @@ export default function PaperTradingView({ symbols }) {
         )}
       </div>
       <div className="side-col">
-        <PaperPortfolioList portfolios={portfolios} selectedId={selectedId} onSelect={handleSelect} />
+        <PaperPortfolioList
+          portfolios={portfolios}
+          strategies={strategies}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+        />
       </div>
     </div>
   );

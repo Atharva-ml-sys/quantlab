@@ -1,8 +1,9 @@
 "use client";
 
 import { fmtCurrency, fmtPct, signClass } from "@/lib/format";
+import { strategyName } from "@/lib/useStrategySelection";
 
-export default function PaperPortfolioList({ portfolios, selectedId, onSelect }) {
+export default function PaperPortfolioList({ portfolios, strategies, selectedId, onSelect }) {
   return (
     <div className="panel" style={{ flex: 1 }}>
       <div className="panel-head">
@@ -27,7 +28,7 @@ export default function PaperPortfolioList({ portfolios, selectedId, onSelect })
                 <span className={`mono ${signClass(p.total_return_pct)}`}>{fmtPct(p.total_return_pct)}</span>
               </div>
               <div className="paper-portfolio-item-bottom">
-                <span>{p.strategy === "sma_crossover" ? "SMA crossover" : p.strategy}</span>
+                <span>{strategyName(strategies, p.strategy)}</span>
                 <span className="mono">{fmtCurrency(p.portfolio_value, 0)}</span>
               </div>
             </button>

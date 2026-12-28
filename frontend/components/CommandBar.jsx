@@ -2,6 +2,7 @@
 
 import { Play, Loader2 } from "lucide-react";
 import Dropdown from "./Dropdown";
+import StrategyFields from "./StrategyFields";
 import ViewToggle from "./ViewToggle";
 
 function Logo() {
@@ -59,28 +60,15 @@ export default function CommandBar({
               getLabel={(o) => o.ticker}
               disabled={loading}
             />
-            <Dropdown
-              label="STRAT"
-              value={strategyKey}
-              options={strategies}
-              onChange={onStrategyChange}
-              getKey={(o) => o.key}
-              getLabel={(o) => o.name}
+            <StrategyFields
+              strategies={strategies}
+              strategyKey={strategyKey}
+              onStrategyChange={onStrategyChange}
+              strategy={strategy}
+              params={params}
+              onParamChange={onParamChange}
               disabled={loading}
             />
-            {strategy?.parameters?.map((p) => (
-              <label className="field" key={p.key}>
-                <span className="label">{p.label.split(" ")[0]}</span>
-                <input
-                  type="number"
-                  min={p.min_value}
-                  max={p.max_value}
-                  value={params[p.key] ?? p.default}
-                  disabled={loading}
-                  onChange={(e) => onParamChange(p.key, Number(e.target.value))}
-                />
-              </label>
-            ))}
           </div>
 
           <button className="run-btn" onClick={onRun} disabled={loading}>

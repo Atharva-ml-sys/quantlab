@@ -2,18 +2,20 @@
 
 import { Zap, Loader2 } from "lucide-react";
 import { fmtCurrency, fmtPct, signClass } from "@/lib/format";
+import { strategyName } from "@/lib/useStrategySelection";
 
 function PositionValue({ quantity, avgPrice }) {
   if (!quantity) return "—";
   return `${quantity.toFixed(0)} @ ${fmtCurrency(avgPrice, 2)}`;
 }
 
-export default function PaperPortfolioPanel({ portfolio, onStep, stepLoading, stepStatus }) {
+export default function PaperPortfolioPanel({ portfolio, strategies, onStep, stepLoading, stepStatus }) {
   if (!portfolio) return null;
 
   const {
     symbol,
     strategy,
+    params,
     portfolio_value,
     total_return_pct,
     cash,
@@ -32,7 +34,10 @@ export default function PaperPortfolioPanel({ portfolio, onStep, stepLoading, st
         </div>
         <div className="paper-header-right">
           <span className={`dot ${last_price ? "" : "error"}`} />
-          <span className="tag">{strategy === "sma_crossover" ? "SMA crossover" : strategy}</span>
+          <span className="tag">
+            {strategyName(strategies, strategy)}
+            {params && Object.keys(params).length > 0 && ` · ${Object.values(params).join("/")}`}
+          </span>
         </div>
       </div>
 
