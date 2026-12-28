@@ -1,7 +1,12 @@
 const RING_R = 30;
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
 
-function verdictLabel(score) {
+// beatsBenchmark defaults to true so callers that only care about the score
+// (the ring's colour) keep the original thresholds.
+function verdictLabel(score, beatsBenchmark = true) {
+  // Robust but worse than buy & hold is not a validated edge: cap the label.
+  if (score >= 4 && !beatsBenchmark)
+    return { text: "Mixed evidence", sub: "edge unproven · trails buy & hold", color: "var(--teal)" };
   if (score >= 4) return { text: "Strong evidence", sub: "edge validated", color: "var(--green)" };
   if (score === 3) return { text: "Mixed evidence", sub: "edge unproven", color: "var(--teal)" };
   if (score === 2) return { text: "Weak evidence", sub: "edge doubtful", color: "var(--teal-dim)" };
@@ -46,6 +51,21 @@ function CheckRow({ index, pass, label, sub }) {
   );
 }
 
+// The benchmark gate: separate from the 0-4 robustness score.
+function BenchmarkBadge({ beats, alpha }) {
+  if (beats === undefined || alpha === undefined) return null;
+  const sign = alpha > 0 ? "+" : "";
+  return (
+    <div className={`bench-badge ${beats ? "beats" : "trails"}`}>
+      <span className="bench-title">{beats ? "Beats buy & hold" : "Underperforms buy & hold"}</span>
+      <span className="bench-alpha">
+        {sign}
+        {alpha.toFixed(1)}pp alpha
+      </span>
+    </div>
+  );
+}
+
 export default function VerdictPanel({ validation, loading, error }) {
   return (
     <div className="panel p5" style={{ flex: 1 }}>
@@ -79,7 +99,10 @@ export default function VerdictPanel({ validation, loading, error }) {
       ) : (
         <>
           {(() => {
-            const { text, sub, color } = verdictLabel(validation.verdict_score);
+            const { text, sub, color } = verdictLabel(
+              validation.verdict_score,
+              validation.verdict_beats_benchmark,
+            );
             return (
               <div className="verdict-ring">
                 <Ring score={validation.verdict_score} />
@@ -124,6 +147,11 @@ export default function VerdictPanel({ validation, loading, error }) {
             pass={validation.verdict_regime_ok}
             label="Regime"
             sub={`tested across ${validation.regimes.map((r) => r.regime).join(" / ")}`}
+          />
+
+          <BenchmarkBadge
+            beats={validation.verdict_beats_benchmark}
+            alpha={validation.verdict_alpha_pct}
           />
 
           {validation.verdict_notes?.length > 0 && (

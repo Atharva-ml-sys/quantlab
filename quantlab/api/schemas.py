@@ -189,6 +189,11 @@ class ValidationResponse(BaseModel):
     verdict_sensitivity_ok: bool
     verdict_regime_ok: bool
     verdict_notes: list[str]
+
+    # Benchmark gate — deliberately outside the 0-4 score. A strategy can be
+    # robust (passes every test) and still be worse than just holding the asset.
+    verdict_beats_benchmark: bool
+    verdict_alpha_pct: float    # full-period total return minus buy & hold, pp
 # ---------------------------------------------------------------------------
 # Paper trading
 # ---------------------------------------------------------------------------

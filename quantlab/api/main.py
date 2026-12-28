@@ -336,6 +336,13 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
     orig_return = compute_metrics(result.equity_curve).total_return_pct
     mc = monte_carlo(result.trades, orig_return, n_simulations=2000)
 
+    # Benchmark gate: the same full-period run, against buy & hold. Kept out of
+    # the robustness score — it answers "was it worth doing", not "is it robust".
+    comparison = compare_to_benchmark(
+        strategy_result=result, candles=candles, cost_model=cost_model,
+        initial_cash=cash, symbol=req.symbol, strategy_name=req.strategy,
+    )
+
     # 3. Sensitivity: sweep the strategy's two main params.
     rows, cols = cls.sensitivity_grid if sweep else ([], [])
     sens = parameter_sweep(candles, req.symbol, cost_model, cash,
@@ -400,6 +407,8 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
         verdict_sensitivity_ok=verdict.sensitivity_ok,
         verdict_regime_ok=verdict.regime_ok,
         verdict_notes=verdict.notes,
+        verdict_beats_benchmark=comparison.beats_benchmark,
+        verdict_alpha_pct=comparison.alpha_pct,
     )
 # ---------------------------------------------------------------------------
 # Paper trading endpoints

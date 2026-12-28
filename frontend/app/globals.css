@@ -603,6 +603,44 @@ body {
   letter-spacing: 0.3px;
 }
 
+/* Benchmark gate — sits under the check rows, outside the 0-4 score. */
+.bench-badge {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-left: 2px solid;
+  font-family: var(--font-mono);
+}
+
+.bench-badge.beats {
+  background: rgba(79, 224, 203, 0.08);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.bench-badge.trails {
+  background: rgba(229, 83, 60, 0.1);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.bench-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.bench-alpha {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .note {
   font-size: 10px;
   color: var(--text);
