@@ -710,6 +710,13 @@ body {
 }
 
 /* ---------- Paper trading ---------- */
+/* Panels carry a transform (fadeUp fill-mode), so each is its own stacking
+   context; lift the create panel so its SYM dropdown layers above the
+   portfolio panels that follow it. */
+.paper-create-panel {
+  z-index: 30;
+}
+
 .paper-create-row {
   display: flex;
   align-items: stretch;

@@ -18,7 +18,7 @@ export default function PaperCreatePanel({
   error,
 }) {
   return (
-    <div className="panel">
+    <div className="panel paper-create-panel">
       <div className="panel-head">
         <div className="panel-title">New paper portfolio</div>
         <div className="tag">₹100,000 virtual cash</div>
