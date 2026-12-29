@@ -99,7 +99,7 @@ python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 
-# set DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_KEY in a .env file
+cp .env.example .env   # then fill in the values
 uvicorn quantlab.api.main:app --reload --port 8000
 ```
 API docs are then served at `http://localhost:8000/docs`.
@@ -118,6 +118,10 @@ Dashboard runs at `http://localhost:3000`.
 ```bash
 python scripts/load_symbols.py    # loads a set of liquid NSE large-caps
 ```
+
+**Refreshing data daily**
+
+`POST /api/admin/refresh-data` adds the latest candles for every stored symbol. It's meant for a cron job: set `REFRESH_SECRET` on the backend and send the same value in the `X-Refresh-Secret` header. Without `REFRESH_SECRET` the endpoint is disabled (503).
 
 ---
 

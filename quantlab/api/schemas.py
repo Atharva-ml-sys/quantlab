@@ -257,3 +257,24 @@ class PaperStepResponse(BaseModel):
     action_taken: str
     traded: bool
     portfolio: PaperPortfolioResponse
+
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
+
+
+class RefreshError(BaseModel):
+    """One symbol that could not be refreshed, and why."""
+
+    symbol: str
+    error: str
+
+
+class RefreshResponse(BaseModel):
+    """Summary of a market-data refresh."""
+
+    symbols_updated: int   # symbols that gained at least one candle
+    candles_added: int
+    skipped: int           # symbols already up to date
+    errors: list[RefreshError] = Field(default_factory=list)

@@ -31,6 +31,10 @@ _UPSERT_BATCH_SIZE = 1000
 # Default history for bulk loads and on-demand fetches of new symbols.
 DEFAULT_HISTORY_START = "2015-01-01"
 
+# A stored close differing from the source's by more than this (relative) means
+# a split or dividend has re-adjusted the history, not just rounding.
+READJUSTMENT_TOLERANCE = 5e-4
+
 
 def default_history_end() -> str:
     """Tomorrow's date: yfinance treats `end` as exclusive, so this includes today."""
@@ -194,3 +198,41 @@ def ensure_symbol_loaded(ticker: str) -> int:
     if name:
         upsert_symbol(ticker, name=name, exchange=exchange, asset_type=asset_type)
     return n
+
+
+def refresh_symbol(ticker: str, symbol_id: int) -> int:
+    """
+    Top up a registered symbol with candles newer than the last stored one.
+
+    Returns the number of new candles (0 if already up to date). The last two
+    stored candles are fetched again as well:
+      - the last may have been stored mid-session, so it gets its final values;
+      - the one before should not have changed. If it has, a split or dividend
+        re-adjusted the source's past prices, and appending to the old ones
+        would leave a false jump, so the full history is reloaded instead.
+
+    Raises:
+        FetchError: if the source has no data or it fails quality checks.
+            Nothing is written in that case.
+    """
+    sql = text(
+        "select date, close from candles where symbol_id = :id "
+        "order by date desc limit 2"
+    )
+    with get_engine().connect() as conn:
+        stored = conn.execute(sql, {"id": symbol_id}).all()
+    if not stored:
+        return ensure_symbol_loaded(ticker)
+
+    last, previous = stored[0], stored[-1]
+    df = fetch_ohlcv(ticker, start=previous.date, end=default_history_end())
+
+    if previous.date != last.date:
+        refetched = df.loc[df["date"] == pd.Timestamp(previous.date), "close"]
+        old_close = float(previous.close)
+        if (abs(refetched - old_close) > READJUSTMENT_TOLERANCE * old_close).any():
+            logger.info("%s prices were re-adjusted; reloading full history", ticker)
+            df = fetch_ohlcv(ticker, start=DEFAULT_HISTORY_START, end=default_history_end())
+
+    upsert_candles(symbol_id, df)
+    return int((df["date"] > pd.Timestamp(last.date)).sum())

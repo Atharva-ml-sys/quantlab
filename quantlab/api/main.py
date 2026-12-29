@@ -10,6 +10,8 @@ tested library code.
 
 from __future__ import annotations
 
+import logging
+
 import pandas as pd
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,7 +27,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from quantlab.analytics.benchmark import compare_to_benchmark, run_benchmark
 from quantlab.analytics.metrics import compute_metrics
-from quantlab.api.auth import get_current_user
+from quantlab.api.auth import get_current_user, require_refresh_secret
 from quantlab.api.factory import StrategyError, build_strategy, strategy_class
 from quantlab.api.schemas import (
     BacktestRequest,
@@ -36,7 +38,7 @@ from quantlab.api.schemas import (
     TradeRecord,
 )
 from quantlab.data.fetcher import FetchError
-from quantlab.data.loader import ensure_symbol_loaded
+from quantlab.data.loader import ensure_symbol_loaded, refresh_symbol
 from quantlab.data.reader import load_candles
 from quantlab.engine.costs import IndianEquityCostModel
 from quantlab.engine.engine import Engine
@@ -63,7 +65,11 @@ from quantlab.api.schemas import (
     PaperPortfolioResponse,
     PaperStepResponse,
     PaperTradeRecord,
+    RefreshError,
+    RefreshResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="QuantLab API",
@@ -541,3 +547,40 @@ def paper_step(
         traded=result.traded,
         portfolio=_to_paper_response(updated),
     )
+
+
+# ---------------------------------------------------------------------------
+# Admin endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.post(
+    "/api/admin/refresh-data",
+    response_model=RefreshResponse,
+    dependencies=[Depends(require_refresh_secret)],
+)
+def refresh_data() -> RefreshResponse:
+    """
+    Top up every stored symbol with its new candles. Called daily by a cron
+    job. One symbol failing is reported in `errors` and doesn't stop the rest.
+    """
+    summary = RefreshResponse(symbols_updated=0, candles_added=0, skipped=0)
+    for row in list_symbols().itertuples(index=False):
+        try:
+            added = refresh_symbol(row.ticker, row.id)
+        except FetchError as exc:
+            logger.warning("Refresh failed for %s: %s", row.ticker, exc)
+            summary.errors.append(RefreshError(symbol=row.ticker, error=str(exc)))
+        except Exception as exc:  # noqa: BLE001 — one symbol must not stop the rest
+            # Unexpected, so the message may hold internals: keep it in the logs.
+            logger.exception("Refresh failed for %s", row.ticker)
+            summary.errors.append(RefreshError(
+                symbol=row.ticker, error=f"{type(exc).__name__} (see server logs)",
+            ))
+        else:
+            if added:
+                summary.symbols_updated += 1
+                summary.candles_added += added
+            else:
+                summary.skipped += 1
+    return summary

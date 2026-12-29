@@ -13,12 +13,13 @@ Supabase signs tokens one of two ways, depending on the project's settings:
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 from functools import lru_cache
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from quantlab.data.db import _require
@@ -90,6 +91,16 @@ def get_current_user(
         raise _unauthorized("Session expired, please log in again")
     except jwt.PyJWTError:
         raise _unauthorized("Invalid login token")
+
+
+def require_refresh_secret(x_refresh_secret: str | None = Header(default=None)) -> None:
+    """FastAPI dependency: only callers that know REFRESH_SECRET (our cron job)."""
+    expected = os.getenv("REFRESH_SECRET")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Data refresh is not configured")
+    # Constant-time comparison, so response times don't leak the secret.
+    if not hmac.compare_digest((x_refresh_secret or "").encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Invalid refresh secret")
 
 
 def _unauthorized(detail: str) -> HTTPException:
