@@ -37,10 +37,21 @@ class SensitivityResult:
     shorts: list[int]            # row parameter values
     longs: list[int]             # column parameter values
     returns: np.ndarray          # shape (len(shorts), len(longs)); NaN = invalid
+    sharpes: np.ndarray          # annualised Sharpe per cell, same shape as returns
     best_params: tuple[int, ...]  # (row value, col value); empty if nothing swept
     best_return: float
     row_param: str = "short_window"
     col_param: str = "long_window"
+
+    def covers(self, params: tuple[int, ...]) -> bool:
+        """Whether the sweep ran a valid backtest at this (row, col) pair."""
+        if len(params) != 2:
+            return False
+        row, col = params
+        if row not in self.shorts or col not in self.longs:
+            return False
+        cell = self.sharpes[self.shorts.index(row), self.longs.index(col)]
+        return not np.isnan(cell)
 
     @property
     def profitable_fraction(self) -> float:
@@ -124,7 +135,7 @@ def parameter_sweep(
 ) -> SensitivityResult:
     """
     Run a backtest for every valid (row, col) parameter combination and
-    collect the total return of each into a grid.
+    collect the total return and Sharpe of each into grids.
 
     `make_strategy` builds a strategy from a {row_param: r, col_param: c} dict
     and raises ValueError for invalid combinations (e.g. short >= long), which
@@ -135,6 +146,7 @@ def parameter_sweep(
         make_strategy = _sma_from_params(symbol)
 
     returns = np.full((len(shorts), len(longs)), np.nan)
+    sharpes = np.full_like(returns, np.nan)
     best_return = float("-inf")
     best_params: tuple[int, ...] = (shorts[0], longs[-1]) if shorts and longs else ()
 
@@ -145,13 +157,15 @@ def parameter_sweep(
             except ValueError:
                 continue
             result = Engine(strategy, cost_model, cash).run(candles)
-            r = compute_metrics(result.equity_curve).total_return_pct
+            metrics = compute_metrics(result.equity_curve)
+            r = metrics.total_return_pct
             returns[i, j] = r
+            sharpes[i, j] = metrics.sharpe
             if r > best_return:
                 best_return, best_params = r, (s, l)
 
     return SensitivityResult(
-        shorts=shorts, longs=longs, returns=returns,
+        shorts=shorts, longs=longs, returns=returns, sharpes=sharpes,
         best_params=best_params, best_return=best_return,
         row_param=row_param, col_param=col_param,
     )

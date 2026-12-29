@@ -66,6 +66,35 @@ function BenchmarkBadge({ beats, alpha }) {
   );
 }
 
+// DSR is a probability (0-1), so "above zero" means nothing; 0.95 is the
+// conventional bar for the Sharpe being more than multiple-testing luck.
+const DSR_THRESHOLD = 0.95;
+
+// Truncate, don't round: 0.949 must not read "0.95" while styled as a warning.
+const formatDsr = (dsr) => (Math.floor(dsr * 100) / 100).toFixed(2);
+
+function DeflatedSharpeBadge({ dsr, trials }) {
+  // Null for strategies with no parameter sweep, e.g. buy & hold.
+  if (dsr == null || trials == null) return null;
+  const significant = dsr >= DSR_THRESHOLD;
+  return (
+    <div
+      className={`bench-badge ${significant ? "beats" : "warns"}`}
+      title={`Probability that the true Sharpe beats the best expected by luck across ${trials} trials. ${DSR_THRESHOLD} or higher is significant.`}
+    >
+      <span className="bench-title">
+        Deflated Sharpe
+        <span className="bench-sub">
+          {significant ? "unlikely to be luck" : "may be a multiple-testing artifact"}
+        </span>
+      </span>
+      <span className="bench-alpha">
+        {formatDsr(dsr)} (N={trials} trials)
+      </span>
+    </div>
+  );
+}
+
 export default function VerdictPanel({ validation, loading, error }) {
   return (
     <div className="panel p5" style={{ flex: 1 }}>
@@ -152,6 +181,10 @@ export default function VerdictPanel({ validation, loading, error }) {
           <BenchmarkBadge
             beats={validation.verdict_beats_benchmark}
             alpha={validation.verdict_alpha_pct}
+          />
+          <DeflatedSharpeBadge
+            dsr={validation.verdict_deflated_sharpe}
+            trials={validation.verdict_dsr_trials}
           />
 
           {validation.verdict_notes?.length > 0 && (

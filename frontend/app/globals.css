@@ -627,11 +627,26 @@ body {
   color: var(--red);
 }
 
+.bench-badge.warns {
+  background: rgba(247, 160, 60, 0.08);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
 .bench-title {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+}
+
+.bench-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .bench-alpha {

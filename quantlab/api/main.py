@@ -41,6 +41,7 @@ from quantlab.engine.costs import IndianEquityCostModel
 from quantlab.engine.engine import Engine
 from itertools import product
 
+from quantlab.validation.deflated_sharpe import deflated_sharpe
 from quantlab.validation.montecarlo import monte_carlo
 from quantlab.validation.regimes import regime_analysis
 from quantlab.validation.sensitivity import parameter_sweep
@@ -332,7 +333,8 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
                       make_strategy=make_strategy, param_names=sweep)
 
     # 2. Monte Carlo
-    result = Engine(make_strategy(), cost_model, cash).run(candles)
+    strategy = make_strategy()
+    result = Engine(strategy, cost_model, cash).run(candles)
     orig_return = compute_metrics(result.equity_curve).total_return_pct
     mc = monte_carlo(result.trades, orig_return, n_simulations=2000)
 
@@ -354,6 +356,13 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
         candles, req.symbol,
         strategy_factory=make_strategy,
         cost_model=cost_model, cash=cash, window=60,
+    )
+
+    # Deflated Sharpe: the requested params' Sharpe, discounted for the sweep's
+    # trials. Read the params off the strategy so omitted ones use its defaults.
+    dsr = deflated_sharpe(
+        result.equity_curve["equity"], sens,
+        params=tuple(getattr(strategy, name) for name in sweep),
     )
 
     verdict = build_verdict(wf, mc, sens, reg)
@@ -409,6 +418,8 @@ def run_validation(req: BacktestRequest) -> ValidationResponse:
         verdict_notes=verdict.notes,
         verdict_beats_benchmark=comparison.beats_benchmark,
         verdict_alpha_pct=comparison.alpha_pct,
+        verdict_deflated_sharpe=dsr.dsr if dsr else None,
+        verdict_dsr_trials=dsr.n_trials if dsr else None,
     )
 # ---------------------------------------------------------------------------
 # Paper trading endpoints

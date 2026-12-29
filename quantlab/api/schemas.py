@@ -194,6 +194,12 @@ class ValidationResponse(BaseModel):
     # robust (passes every test) and still be worse than just holding the asset.
     verdict_beats_benchmark: bool
     verdict_alpha_pct: float    # full-period total return minus buy & hold, pp
+
+    # Deflated Sharpe — also outside the score. A probability (0-1) that the
+    # Sharpe beats what luck alone would give across the trials run; 0.95+ is
+    # the usual bar. Both are None when undefined (e.g. nothing to sweep).
+    verdict_deflated_sharpe: float | None = None
+    verdict_dsr_trials: int | None = None
 # ---------------------------------------------------------------------------
 # Paper trading
 # ---------------------------------------------------------------------------
