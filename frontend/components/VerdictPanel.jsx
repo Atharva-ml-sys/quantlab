@@ -1,17 +1,7 @@
+import { DSR_THRESHOLD, describeDsr, verdictChecks, verdictLabel } from "@/lib/verdict";
+
 const RING_R = 30;
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
-
-// beatsBenchmark defaults to true so callers that only care about the score
-// (the ring's colour) keep the original thresholds.
-function verdictLabel(score, beatsBenchmark = true) {
-  // Robust but worse than buy & hold is not a validated edge: cap the label.
-  if (score >= 4 && !beatsBenchmark)
-    return { text: "Mixed evidence", sub: "edge unproven · trails buy & hold", color: "var(--teal)" };
-  if (score >= 4) return { text: "Strong evidence", sub: "edge validated", color: "var(--green)" };
-  if (score === 3) return { text: "Mixed evidence", sub: "edge unproven", color: "var(--teal)" };
-  if (score === 2) return { text: "Weak evidence", sub: "edge doubtful", color: "var(--teal-dim)" };
-  return { text: "No evidence", sub: "edge rejected", color: "var(--red)" };
-}
 
 function Ring({ score }) {
   const { color } = verdictLabel(score);
@@ -66,31 +56,20 @@ function BenchmarkBadge({ beats, alpha }) {
   );
 }
 
-// DSR is a probability (0-1), so "above zero" means nothing; 0.95 is the
-// conventional bar for the Sharpe being more than multiple-testing luck.
-const DSR_THRESHOLD = 0.95;
-
-// Truncate, don't round: 0.949 must not read "0.95" while styled as a warning.
-const formatDsr = (dsr) => (Math.floor(dsr * 100) / 100).toFixed(2);
-
 function DeflatedSharpeBadge({ dsr, trials }) {
   // Null for strategies with no parameter sweep, e.g. buy & hold.
-  if (dsr == null || trials == null) return null;
-  const significant = dsr >= DSR_THRESHOLD;
+  const info = describeDsr(dsr, trials);
+  if (!info) return null;
   return (
     <div
-      className={`bench-badge ${significant ? "beats" : "warns"}`}
+      className={`bench-badge ${info.significant ? "beats" : "warns"}`}
       title={`Probability that the true Sharpe beats the best expected by luck across ${trials} trials. ${DSR_THRESHOLD} or higher is significant.`}
     >
       <span className="bench-title">
         Deflated Sharpe
-        <span className="bench-sub">
-          {significant ? "unlikely to be luck" : "may be a multiple-testing artifact"}
-        </span>
+        <span className="bench-sub">{info.sub}</span>
       </span>
-      <span className="bench-alpha">
-        {formatDsr(dsr)} (N={trials} trials)
-      </span>
+      <span className="bench-alpha">{info.value}</span>
     </div>
   );
 }
@@ -149,34 +128,9 @@ export default function VerdictPanel({ validation, loading, error }) {
             );
           })()}
 
-          <CheckRow
-            index={1}
-            pass={validation.verdict_walk_forward_ok}
-            label="Walk-forward"
-            sub={
-              validation.wf_degradation > 0
-                ? `out-of-sample degraded ${validation.wf_degradation.toFixed(1)}pp`
-                : `out-of-sample held, ${Math.abs(validation.wf_degradation).toFixed(1)}pp better`
-            }
-          />
-          <CheckRow
-            index={2}
-            pass={validation.verdict_monte_carlo_ok}
-            label="Monte Carlo"
-            sub={`${validation.mc_prob_profit.toFixed(0)}% prob. profit over ${validation.mc_n_trades} trades`}
-          />
-          <CheckRow
-            index={3}
-            pass={validation.verdict_sensitivity_ok}
-            label="Sensitivity"
-            sub={`${validation.sens_profitable_pct.toFixed(0)}% params profitable`}
-          />
-          <CheckRow
-            index={4}
-            pass={validation.verdict_regime_ok}
-            label="Regime"
-            sub={`tested across ${validation.regimes.map((r) => r.regime).join(" / ")}`}
-          />
+          {verdictChecks(validation).map((check, i) => (
+            <CheckRow key={check.label} index={i + 1} {...check} />
+          ))}
 
           <BenchmarkBadge
             beats={validation.verdict_beats_benchmark}

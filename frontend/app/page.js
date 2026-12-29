@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import CommandBar from "@/components/CommandBar";
+import ExportMenu from "@/components/ExportMenu";
 import EquityChart from "@/components/EquityChart";
 import MetricsGrid from "@/components/MetricsGrid";
 import ComparisonTable from "@/components/ComparisonTable";
@@ -32,6 +33,7 @@ export default function Home() {
   const [validationLoading, setValidationLoading] = useState(false);
   const [validationError, setValidationError] = useState(null);
   const [validation, setValidation] = useState(null);
+  const latestRun = useRef(0);
 
   useEffect(() => {
     Promise.all([getSymbols(), getStrategies()])
@@ -49,10 +51,16 @@ export default function Home() {
   }, []);
 
   const handleRun = useCallback(async () => {
+    // Validation is slow and a new run can start meanwhile; a superseded run's
+    // verdict must not land next to the newer run's numbers.
+    const runId = ++latestRun.current;
+    const isLatest = () => runId === latestRun.current;
+
     setBacktestLoading(true);
     setBacktestError(null);
     setValidation(null);
     setValidationError(null);
+    setValidationLoading(false);
 
     const payload = {
       symbol,
@@ -65,7 +73,15 @@ export default function Home() {
     let backtestOk = false;
     try {
       const data = await runBacktest(payload);
-      setResult(data);
+      // Keep what was actually run: the form can change before an export.
+      setResult({
+        ...data,
+        run: {
+          strategyName: strategy?.name || strategyKey,
+          params: (strategy?.parameters || []).map((p) => ({ label: p.label, value: params[p.key] })),
+          initialCash: payload.initial_cash,
+        },
+      });
       backtestOk = true;
       // A symbol fetched on demand is now stored: refresh the list so it shows.
       if (!isKnownSymbol(symbols, symbol)) refreshSymbols();
@@ -81,13 +97,13 @@ export default function Home() {
     setValidationLoading(true);
     try {
       const data = await runValidation(payload);
-      setValidation(data);
+      if (isLatest()) setValidation(data);
     } catch (e) {
-      setValidationError(e instanceof ApiError ? e.message : "Validation failed.");
+      if (isLatest()) setValidationError(e instanceof ApiError ? e.message : "Validation failed.");
     } finally {
-      setValidationLoading(false);
+      if (isLatest()) setValidationLoading(false);
     }
-  }, [symbol, symbols, strategyKey, params, refreshSymbols]);
+  }, [symbol, symbols, strategyKey, strategy, params, refreshSymbols]);
 
   const statusText = bootError
     ? bootError
@@ -131,6 +147,14 @@ export default function Home() {
                 trades={result?.trades}
                 loading={backtestLoading}
                 error={backtestError}
+                actions={
+                  <ExportMenu
+                    result={backtestLoading ? null : result}
+                    validation={validation}
+                    validationLoading={validationLoading}
+                    validationError={validationError}
+                  />
+                }
               />
               <MetricsGrid metrics={result?.metrics} comparison={result?.comparison} loading={backtestLoading} />
               <ComparisonTable

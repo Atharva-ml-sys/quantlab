@@ -98,27 +98,30 @@ function ChartCanvas({ equityCurve, benchmarkCurve, trades }) {
   return <div ref={containerRef} className="chart-canvas" />;
 }
 
-export default function EquityChart({ symbol, strategyLabel, equityCurve, benchmarkCurve, trades, loading, error }) {
+export default function EquityChart({ symbol, strategyLabel, equityCurve, benchmarkCurve, trades, loading, error, actions }) {
   const hasData = equityCurve?.length > 0;
 
   return (
-    <div className="panel p1">
+    <div className="panel p1 equity-panel">
       <div className="panel-head">
         <div className="panel-title">
           Equity curve {symbol && <span className="accent">/ {symbol}</span>}
         </div>
-        {hasData && (
-          <div className="chart-legend">
-            <div className="leg">
-              <span className="swatch" style={{ background: "var(--teal)" }} />
-              {strategyLabel || "Strategy"}
-            </div>
-            <div className="leg">
-              <span className="swatch dashed" />
-              Buy &amp; hold
-            </div>
-          </div>
-        )}
+        <div className="chart-legend">
+          {hasData && (
+            <>
+              <div className="leg">
+                <span className="swatch" style={{ background: "var(--teal)" }} />
+                {strategyLabel || "Strategy"}
+              </div>
+              <div className="leg">
+                <span className="swatch dashed" />
+                Buy &amp; hold
+              </div>
+            </>
+          )}
+          {actions}
+        </div>
       </div>
 
       {loading ? (

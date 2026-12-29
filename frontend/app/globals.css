@@ -339,6 +339,79 @@ body {
   animation: none;
 }
 
+/* Panels are stacking contexts (see .paper-create-panel): lift this one so the
+   export menu layers above the panels below. */
+.equity-panel {
+  z-index: 30;
+}
+
+.export-btn {
+  height: 24px;
+  margin: -5px 0; /* keep the panel header the same height as its neighbours */
+  padding: 0 10px;
+  border-radius: 0;
+  border: 1px solid var(--teal);
+  background: transparent;
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 10px;
+  font-family: var(--font-sans);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background 0.12s ease;
+}
+
+.export-btn:hover:not(:disabled) {
+  background: rgba(79, 224, 203, 0.08);
+}
+
+.export-btn:disabled {
+  border-color: var(--border-hi);
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.export-item {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-hi);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.export-item:hover:not(:disabled) {
+  background: rgba(79, 224, 203, 0.06);
+  color: var(--teal);
+}
+
+.export-item:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.export-item .sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.export-error {
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--red);
+}
+
 .status {
   display: flex;
   align-items: center;
