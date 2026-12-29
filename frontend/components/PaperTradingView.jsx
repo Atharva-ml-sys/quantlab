@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ChartSpline, TriangleAlert } from "lucide-react";
 import PaperCreatePanel from "./PaperCreatePanel";
 import PaperPortfolioPanel from "./PaperPortfolioPanel";
 import PaperTradeLog from "./PaperTradeLog";
@@ -132,12 +133,30 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
           error={createError}
         />
 
-        {notice && <div className="auth-message" role="status">{notice}</div>}
+        {notice && <div className="auth-message paper-notice" role="status">{notice}</div>}
 
         {bootLoading ? (
-          <div className="text-text-dim text-[12px] py-10 text-center">Loading portfolios…</div>
+          <div className="panel p2 paper-detail" role="status" aria-label="Loading portfolios">
+            <div className="panel-head">
+              <div className="panel-title">Loading portfolios…</div>
+            </div>
+            <div className="paper-metrics">
+              <div className="metrics-grid">
+                {[1, 2, 3, 4].map((i) => (
+                  <div className="metric" key={i}>
+                    <div className="skeleton h-[14px] w-20 max-w-full mb-[14px]" />
+                    <div className="skeleton h-[28px] w-32 max-w-full" />
+                    <div className="skeleton h-[12px] w-16 mt-[12px]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         ) : bootError ? (
-          <div className="text-text-dim text-[12px] py-10 text-center">{bootError}</div>
+          <div className="run-error paper-detail" role="alert">
+            <TriangleAlert size={14} strokeWidth={2.5} />
+            <span>{bootError}</span>
+          </div>
         ) : selectedPortfolio ? (
           <>
             <PaperPortfolioPanel
@@ -150,8 +169,12 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
             <PaperTradeLog trades={selectedPortfolio.trades} />
           </>
         ) : (
-          <div className="text-text-dim text-[12px] py-10 text-center">
-            No paper portfolios yet — create one above to start forward-testing.
+          <div className="panel p2 paper-detail">
+            <div className="paper-empty">
+              <div className="paper-empty-icon"><ChartSpline size={20} strokeWidth={1.75} /></div>
+              <div className="paper-empty-title">No paper portfolios yet</div>
+              Create one above to start forward-testing.
+            </div>
           </div>
         )}
       </div>
@@ -161,6 +184,7 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
           strategies={strategies}
           selectedId={selectedId}
           onSelect={handleSelect}
+          loading={bootLoading}
         />
       </div>
     </div>

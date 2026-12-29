@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, TriangleAlert } from "lucide-react";
 import StrategyFields from "./StrategyFields";
 import SymbolPicker from "./SymbolPicker";
 import { isKnownSymbol } from "@/lib/symbols";
@@ -55,7 +55,12 @@ export default function PaperCreatePanel({
             {loading ? (isKnownSymbol(symbols, symbol) ? "Creating…" : "Fetching data…") : "Create portfolio"}
           </button>
         </div>
-        {error && <div className="paper-create-error">{error}</div>}
+        {error && (
+          <div className="run-error" role="alert">
+            <TriangleAlert size={14} strokeWidth={2.5} />
+            <span>{error}</span>
+          </div>
+        )}
       </div>
     </div>
   );

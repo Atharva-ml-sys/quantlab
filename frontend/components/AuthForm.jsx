@@ -63,30 +63,30 @@ export default function AuthForm() {
   return (
     <div className="auth-wrap">
       <div className="panel auth-panel">
-        <div className="panel-head">
-          <div className="panel-title">Paper trading</div>
-          <div className="auth-tabs">
-            {[["login", "Log in"], ["signup", "Sign up"]].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`view-toggle-item ${mode === key ? "active" : ""}`}
-                aria-pressed={mode === key}
-                disabled={loading}
-                onClick={() => changeMode(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className={`auth-tabs ${mode}`}>
+          {[["login", "Log in"], ["signup", "Sign up"]].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`auth-tab ${mode === key ? "active" : ""}`}
+              aria-pressed={mode === key}
+              disabled={loading}
+              onClick={() => changeMode(key)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <form className="panel-body auth-form" onSubmit={handleSubmit}>
-          <p className="auth-intro">
-            {isSignup
-              ? "Create an account to save paper portfolios and trade them forward."
-              : "Log in to use paper trading. Backtesting needs no account."}
-          </p>
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <div className="auth-heading" key={mode}>
+            <h1 className="auth-title">{isSignup ? "Create your account" : "Welcome back"}</h1>
+            <p className="auth-intro">
+              {isSignup
+                ? "Create an account to save paper portfolios and trade them forward."
+                : "Log in to use paper trading. Backtesting needs no account."}
+            </p>
+          </div>
 
           <label className="auth-field">
             <span>Email</span>

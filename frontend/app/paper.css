@@ -1,0 +1,528 @@
+/* Paper trading and login. These screens sit inside .bt, so the tokens, glass
+   panels, metric tiles, fields and buttons come from backtest.css; only what is
+   specific to them lives here. Import after backtest.css. */
+
+.pt {
+  display: flex;
+  flex-direction: column;
+}
+
+.pt .layout {
+  width: 100%;
+}
+
+.pt .footnote {
+  margin-top: auto;
+}
+
+/* ---------- Create panel ---------- */
+/* Panels are stacking contexts: lift this one so its menus layer above the
+   panels that follow it. */
+.pt .paper-create-panel {
+  z-index: 30;
+}
+
+.pt .paper-create-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pt .paper-create-row :is(.field, .run-btn) {
+  height: 40px;
+}
+
+.pt .paper-create-row .run-btn {
+  margin: 0;
+}
+
+.pt .cash-field input {
+  width: 72px;
+}
+
+.pt .paper-create-panel .run-error {
+  margin-top: 16px;
+}
+
+/* ---------- Portfolio ---------- */
+.pt .paper-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Rupee amounts are long, so tiles and digits follow the panel's own width. */
+.pt .paper-metrics {
+  container-type: inline-size;
+}
+
+.pt .metric {
+  container-type: inline-size;
+}
+
+.pt .metric .m-value {
+  font-size: clamp(18px, 12cqi, 32px);
+  white-space: nowrap;
+}
+
+@container (max-width: 860px) {
+  .pt .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .pt .metric:is(:first-child, :nth-child(3)) {
+    grid-column: 1 / -1;
+  }
+
+  /* Return and position share a row, with cash below them. */
+  .pt .metric:nth-child(3) {
+    order: 1;
+  }
+
+  .pt .metric:nth-child(even) .m-value {
+    font-size: 22px;
+  }
+}
+
+.pt .paper-step-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.pt .paper-price {
+  flex: 1 1 200px;
+}
+
+.pt .paper-price-label {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pt .paper-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pt .paper-last-price {
+  color: var(--text-hi);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.pt .paper-step-btn {
+  height: 44px;
+  min-width: 210px;
+  margin: 0;
+}
+
+.pt .paper-status-line {
+  flex-basis: 100%;
+  padding: 11px 14px;
+  border: 1px solid rgba(var(--mint-rgb), 0.2);
+  border-radius: 11px;
+  background: rgba(var(--mint-rgb), 0.05);
+  color: var(--text-hi);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  animation: fadeUp 0.3s var(--ease) both;
+}
+
+.pt .paper-status-line.neg {
+  border-color: rgba(242, 109, 91, 0.25);
+  background: rgba(242, 109, 91, 0.07);
+}
+
+/* ---------- Trade log ---------- */
+.pt .paper-table-wrap {
+  overflow-x: auto;
+  border-radius: 0 0 15px 15px;
+}
+
+.pt .paper-trade-table {
+  min-width: 520px;
+}
+
+/* Column two is the trade side here, not the highlighted strategy. */
+.pt .paper-trade-table th:nth-child(2) {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.pt .paper-trade-table :is(th, td):nth-child(2) {
+  background: none;
+  text-align: left;
+}
+
+.pt .paper-trade-table tr:hover td {
+  background: var(--glass-hi);
+}
+
+.pt .paper-trade-table td:first-child {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.pt .paper-side {
+  display: inline-block;
+  min-width: 46px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.pt .paper-side.buy {
+  background: rgba(var(--mint-rgb), 0.12);
+  color: var(--mint);
+}
+
+.pt .paper-side.sell {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+}
+
+/* ---------- Empty states ---------- */
+.pt .paper-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 24px 48px;
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: center;
+}
+
+.pt .paper-empty.compact {
+  padding: 28px 20px 32px;
+}
+
+.pt .paper-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border: 1px solid rgba(var(--mint-rgb), 0.2);
+  border-radius: 14px;
+  background: rgba(var(--mint-rgb), 0.07);
+  color: var(--mint);
+}
+
+.pt .paper-empty-title {
+  color: var(--text-hi);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---------- Portfolios list ---------- */
+.pt .paper-list-panel {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+}
+
+.pt .paper-portfolio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.pt .paper-portfolio-item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+  text-align: left;
+  cursor: pointer;
+  transition: translate 0.25s var(--ease), border-color 0.2s ease, background 0.2s ease;
+}
+
+.pt .paper-portfolio-item:hover {
+  translate: 0 -1px;
+  border-color: var(--line-hi);
+  background: var(--glass-hi);
+}
+
+.pt .paper-portfolio-item.active {
+  border-color: rgba(var(--mint-rgb), 0.4);
+  background: rgba(var(--mint-rgb), 0.07);
+}
+
+.pt .paper-portfolio-item-top,
+.pt .paper-portfolio-item-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pt .paper-portfolio-item-top {
+  color: var(--text-hi);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pt .paper-portfolio-item-bottom {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+/* ---------- Messages ---------- */
+.pt .auth-message {
+  padding: 11px 14px;
+  border: 1px solid rgba(var(--mint-rgb), 0.22);
+  border-radius: 11px;
+  background: rgba(var(--mint-rgb), 0.06);
+  color: var(--text-hi);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  animation: fadeUp 0.3s var(--ease) both;
+}
+
+.pt .auth-message.error {
+  border-color: rgba(242, 109, 91, 0.3);
+  background: rgba(242, 109, 91, 0.08);
+}
+
+/* ---------- Login ---------- */
+.pt-checking,
+.auth-wrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.pt .auth-panel {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px;
+  border-color: rgba(var(--mint-rgb), 0.16);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 80px -24px rgba(var(--mint-rgb), 0.24),
+    0 30px 60px -30px rgba(0, 0, 0, 0.9);
+}
+
+.pt .auth-panel:hover {
+  border-color: rgba(var(--mint-rgb), 0.28);
+}
+
+.pt .auth-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 26px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+/* The highlight behind the active tab: slides across for "Sign up". */
+.pt .auth-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  border: 1px solid var(--line-hi);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  transition: translate 0.3s var(--ease);
+}
+
+.pt .auth-tabs.signup::before {
+  translate: 100% 0;
+}
+
+.pt .auth-tab {
+  position: relative;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.pt .auth-tab:is(:hover, .active) {
+  color: var(--text-hi);
+}
+
+.pt .auth-tab:disabled {
+  cursor: not-allowed;
+}
+
+.pt .auth-title {
+  color: var(--text-hi);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.pt .auth-intro {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Remounted when the tab changes, so the new text eases in. */
+.pt .auth-heading {
+  animation: fadeUp 0.35s var(--ease) both;
+}
+
+.pt .auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The message area stays mounted for screen readers; empty, it takes no room. */
+.pt .auth-form > div:empty {
+  margin-top: -16px;
+}
+
+.pt .auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pt .auth-field span {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pt .auth-field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line-hi);
+  border-radius: 11px;
+  outline: none;
+  background: var(--glass);
+  color: var(--text-hi);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pt .auth-field input:hover:not(:disabled, :focus) {
+  background: var(--glass-hi);
+}
+
+.pt .auth-field input:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(var(--mint-rgb), 0.18);
+}
+
+.pt .auth-field input:disabled {
+  opacity: 0.6;
+}
+
+/* Browsers paint autofilled inputs pale; the delay keeps ours dark. */
+.pt .auth-field input:autofill {
+  -webkit-text-fill-color: var(--text-hi);
+  caret-color: var(--text-hi);
+  transition: background-color 0s 9999s, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pt .auth-submit {
+  width: 100%;
+  height: 46px;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 1080px) {
+  /* One column: pick a portfolio, then see it right below. */
+  .pt .paper-create-panel { order: 1; }
+  .pt .paper-notice { order: 2; }
+  .pt .paper-list-panel {
+    order: 3;
+    position: relative;
+    top: 0;
+    max-height: 340px;
+  }
+  .pt .paper-detail { order: 4; }
+}
+
+@media (max-width: 720px) {
+  .pt .paper-create-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pt .paper-create-row .field {
+    width: 100%;
+    height: 42px;
+  }
+
+  .pt .paper-create-row .field :is(.chev, input) {
+    margin-left: auto;
+  }
+
+  .pt .paper-create-row .field input {
+    text-align: right;
+  }
+
+  .pt .paper-create-row > :nth-child(2) .menu-pop {
+    right: 0;
+    left: auto;
+  }
+
+  /* Fill the row when the strategy leaves cash on its own. */
+  .pt .cash-field:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .pt .paper-create-row .run-btn {
+    grid-column: 1 / -1;
+    height: 44px;
+  }
+
+  .pt .paper-step-btn {
+    width: 100%;
+  }
+
+  .pt .auth-panel {
+    padding: 20px;
+  }
+
+  /* Below 16px, iOS zooms the page when an input is focused. */
+  .pt .auth-field input {
+    font-size: 16px;
+  }
+}

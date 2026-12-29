@@ -1,5 +1,6 @@
-/* Backtest screen only. Everything is scoped to .bt (the page) or .bt-bar (the
-   command bar while Backtest is open), so Paper and Login keep their own look. */
+/* The glass design system, shared by every screen, plus the Backtest layout.
+   Scoped to .bt (the page) and .bt-bar (the command bar). Paper trading and
+   login add their own pieces in paper.css. */
 
 .bt,
 .bt-bar {
@@ -584,7 +585,7 @@
   margin-left: 6px;
 }
 
-.bt-bar .field {
+:is(.bt, .bt-bar) .field {
   height: 36px;
   padding: 0 11px;
   border: 1px solid var(--line);
@@ -593,25 +594,25 @@
   transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.bt-bar .field:hover:not(:disabled) {
+:is(.bt, .bt-bar) .field:hover:not(:disabled) {
   background: var(--glass-hi);
   border-color: var(--line-hi);
 }
 
-.bt-bar .field:focus-within,
-.bt-bar .field:focus-visible {
+:is(.bt, .bt-bar) .field:focus-within,
+:is(.bt, .bt-bar) .field:focus-visible {
   outline: none;
   border-color: var(--mint);
   box-shadow: 0 0 0 3px rgba(var(--mint-rgb), 0.18);
 }
 
-.bt-bar .field .label {
+:is(.bt, .bt-bar) .field .label {
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
-.bt-bar .run-btn {
+:is(.bt, .bt-bar) .run-btn {
   position: relative;
   overflow: hidden;
   height: 36px;
@@ -632,22 +633,22 @@
   transition: translate 0.2s var(--ease), box-shadow 0.2s ease, filter 0.2s ease;
 }
 
-.bt-bar .run-btn:hover:not(:disabled) {
+:is(.bt, .bt-bar) .run-btn:hover:not(:disabled) {
   translate: 0 -1px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
     0 12px 28px -10px rgba(var(--mint-rgb), 0.95);
 }
 
-.bt-bar .run-btn:active:not(:disabled) {
+:is(.bt, .bt-bar) .run-btn:active:not(:disabled) {
   translate: 0 0;
 }
 
-.bt-bar .run-btn:disabled {
+:is(.bt, .bt-bar) .run-btn:disabled {
   opacity: 0.85;
 }
 
-.bt-bar .run-btn:disabled::after {
+:is(.bt, .bt-bar) .run-btn:disabled::after {
   content: "";
   position: absolute;
   inset: 0;

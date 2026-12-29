@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
+import { Loader2 } from "lucide-react";
 import CommandBar from "@/components/CommandBar";
 import ExportMenu from "@/components/ExportMenu";
 import EquityChart from "@/components/EquityChart";
@@ -16,6 +17,7 @@ import { fmtDateRange } from "@/lib/format";
 import { useStrategySelection } from "@/lib/useStrategySelection";
 import { isKnownSymbol } from "@/lib/symbols";
 import "./backtest.css";
+import "./paper.css";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
@@ -178,9 +180,14 @@ export default function Home() {
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
         </div>
       ) : (
-        <>
+        <div className="bt pt">
           {!ready ? (
-            <div className="text-text-dim text-[12px] py-10 text-center">Checking login…</div>
+            <div className="pt-checking" role="status">
+              <div className="loading-pill">
+                <Loader2 size={14} className="animate-spin" />
+                Checking login
+              </div>
+            </div>
           ) : user ? (
             // Keyed by user so one account's portfolios never show under another.
             <PaperTradingView
@@ -193,7 +200,7 @@ export default function Home() {
             <AuthForm />
           )}
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
-        </>
+        </div>
       )}
     </>
   );

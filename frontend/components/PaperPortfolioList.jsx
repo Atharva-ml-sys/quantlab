@@ -1,17 +1,25 @@
 "use client";
 
+import { Layers } from "lucide-react";
 import { fmtCurrency, fmtPct, signClass } from "@/lib/format";
 import { strategyName } from "@/lib/useStrategySelection";
 
-export default function PaperPortfolioList({ portfolios, strategies, selectedId, onSelect }) {
+export default function PaperPortfolioList({ portfolios, strategies, selectedId, onSelect, loading }) {
   return (
-    <div className="panel" style={{ flex: 1 }}>
+    <div className="panel p5 paper-list-panel">
       <div className="panel-head">
         <div className="panel-title">Portfolios</div>
-        <div className="tag">{portfolios.length}</div>
+        {!loading && <div className="tag">{portfolios.length}</div>}
       </div>
-      {portfolios.length === 0 ? (
-        <div className="text-text-dim text-[12px] py-6 px-[18px] text-center">
+      {loading ? (
+        <div className="paper-portfolio-list">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="skeleton h-[66px] w-full shrink-0" />
+          ))}
+        </div>
+      ) : portfolios.length === 0 ? (
+        <div className="paper-empty compact">
+          <div className="paper-empty-icon"><Layers size={20} strokeWidth={1.75} /></div>
           No portfolios yet.
         </div>
       ) : (
