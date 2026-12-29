@@ -1,12 +1,14 @@
 import { fmtPct, fmtNum } from "@/lib/format";
 import { timeInMarketPct } from "@/lib/trades";
 
-function Row({ label, strategy, benchmark, strategyClass }) {
+const negClass = (text) => (text?.startsWith("-") ? "neg" : "");
+
+function Row({ label, strategy, benchmark }) {
   return (
     <tr>
       <td>{label}</td>
-      <td className={`strat-col ${strategyClass || ""}`}>{strategy}</td>
-      <td className={benchmark?.startsWith("-") ? "neg" : ""}>{benchmark}</td>
+      <td className={negClass(strategy) || "strat-col"}>{strategy}</td>
+      <td className={negClass(benchmark)}>{benchmark}</td>
     </tr>
   );
 }

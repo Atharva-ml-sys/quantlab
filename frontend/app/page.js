@@ -15,6 +15,7 @@ import { getSymbols, getStrategies, runBacktest, runValidation, ApiError } from 
 import { fmtDateRange } from "@/lib/format";
 import { useStrategySelection } from "@/lib/useStrategySelection";
 import { isKnownSymbol } from "@/lib/symbols";
+import "./backtest.css";
 
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
@@ -139,7 +140,7 @@ export default function Home() {
       />
 
       {view === "backtest" ? (
-        <>
+        <div className="bt">
           <div className="layout">
             <div className="main-col">
               <EquityChart
@@ -175,7 +176,7 @@ export default function Home() {
           </div>
 
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
-        </>
+        </div>
       ) : (
         <>
           {!ready ? (

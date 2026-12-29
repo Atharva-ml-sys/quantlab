@@ -97,7 +97,7 @@ export default function SymbolPicker({ value, symbols, onChange, disabled }) {
       </button>
 
       {open && (
-        <div className="symbol-menu absolute top-[calc(100%+6px)] left-0 w-[300px] z-50 rounded-[3px] border border-border-hi bg-bg-elevated shadow-[0_6px_16px_rgba(0,0,0,0.4)] animate-[fadeUp_0.15s_ease_both]">
+        <div className="symbol-menu menu-pop absolute top-[calc(100%+6px)] left-0 w-[300px] z-50 rounded-[3px] border border-border-hi bg-bg-elevated shadow-[0_6px_16px_rgba(0,0,0,0.4)] animate-[fadeUp_0.15s_ease_both]">
           <div className="symbol-search">
             <Search size={12} className="text-text-dim shrink-0" strokeWidth={2.5} />
             <input

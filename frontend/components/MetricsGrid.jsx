@@ -1,3 +1,4 @@
+import CountUp from "./CountUp";
 import { fmtPct, fmtNum, signClass } from "@/lib/format";
 
 function MetricCard({ label, value, valueClass, sub }) {
@@ -13,9 +14,9 @@ function MetricCard({ label, value, valueClass, sub }) {
 function MetricSkeleton() {
   return (
     <div className="metric">
-      <div className="skeleton h-[10px] w-16 mb-[9px]" />
-      <div className="skeleton h-[21px] w-20" />
-      <div className="skeleton h-[10px] w-14 mt-1" />
+      <div className="skeleton h-[14px] w-20 mb-[14px]" />
+      <div className="skeleton h-[32px] w-28 max-w-full" />
+      <div className="skeleton h-[12px] w-16 mt-[12px]" />
     </div>
   );
 }
@@ -39,24 +40,24 @@ export default function MetricsGrid({ metrics, comparison, loading }) {
           <>
             <MetricCard
               label="Total return"
-              value={fmtPct(metrics.total_return_pct)}
+              value={<CountUp value={metrics.total_return_pct} format={fmtPct} />}
               valueClass={signClass(metrics.total_return_pct)}
               sub={`CAGR ${fmtPct(metrics.cagr_pct)}`}
             />
             <MetricCard
               label="Sharpe"
-              value={fmtNum(metrics.sharpe)}
+              value={<CountUp value={metrics.sharpe} format={fmtNum} />}
               sub={`Sortino ${fmtNum(metrics.sortino)}`}
             />
             <MetricCard
               label="Max drawdown"
-              value={fmtPct(metrics.max_drawdown_pct)}
+              value={<CountUp value={metrics.max_drawdown_pct} format={fmtPct} />}
               valueClass="neg"
               sub={`${metrics.max_drawdown_duration_days} days`}
             />
             <MetricCard
               label="Alpha"
-              value={fmtNum(comparison?.alpha_pct)}
+              value={<CountUp value={comparison?.alpha_pct} format={fmtNum} />}
               valueClass={signClass(comparison?.alpha_pct)}
               sub="vs buy & hold"
             />

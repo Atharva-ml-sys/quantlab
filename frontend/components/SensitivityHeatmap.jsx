@@ -1,34 +1,15 @@
 import { Fragment } from "react";
 
-const STOPS = [
-  { t: 0, c: [215, 48, 39] },
-  { t: 0.25, c: [252, 141, 89] },
-  { t: 0.5, c: [245, 224, 138] },
-  { t: 0.75, c: [145, 207, 96] },
-  { t: 1, c: [26, 152, 80] },
-];
-
-function lerp(a, b, f) {
-  return a + (b - a) * f;
-}
-
-function rdylgn(t) {
-  const clamped = Math.max(0, Math.min(1, t));
-  for (let i = 0; i < STOPS.length - 1; i++) {
-    const a = STOPS[i];
-    const b = STOPS[i + 1];
-    if (clamped >= a.t && clamped <= b.t) {
-      const f = (clamped - a.t) / (b.t - a.t);
-      const c = a.c.map((v, idx) => Math.round(lerp(v, b.c[idx], f)));
-      return `rgb(${c[0]},${c[1]},${c[2]})`;
-    }
-  }
-  return `rgb(${STOPS.at(-1).c.join(",")})`;
-}
-
-function colorForValue(value, scale) {
-  const t = 0.5 + 0.5 * (value / scale);
-  return rdylgn(t);
+// Losses in red, gains in mint; the stronger the result, the more solid the cell.
+function cellStyle(value, scale) {
+  const strength = Math.min(1, Math.abs(value) / scale);
+  const alpha = 0.1 + 0.85 * strength;
+  const gain = value >= 0;
+  return {
+    background: `rgba(${gain ? "79,224,203" : "242,109,91"},${alpha.toFixed(3)})`,
+    // Dark text once the fill is bright enough to need it.
+    color: alpha > (gain ? 0.55 : 0.75) ? "#04120f" : "#ffffff",
+  };
 }
 
 export default function SensitivityHeatmap({ validation, loading, error }) {
@@ -93,7 +74,7 @@ export default function SensitivityHeatmap({ validation, loading, error }) {
                   <div
                     className="hm-cell"
                     key={`${rowIdx}-${colIdx}`}
-                    style={{ background: colorForValue(v, scale) }}
+                    style={cellStyle(v, scale)}
                     title={`${rowLabel} ${s} / ${colLabel} ${validation.sens_longs[colIdx]}: ${v.toFixed(1)}%`}
                   >
                     {Math.round(v)}

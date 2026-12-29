@@ -55,7 +55,7 @@ export default function ExportMenu({ result, validation, validationLoading, vali
         <ChevronDown size={12} strokeWidth={2.5} />
       </button>
       {open && result && (
-        <div className="absolute top-[calc(100%+6px)] right-0 min-w-[210px] z-50 py-1.5 rounded-[3px] border border-border-hi bg-bg-elevated shadow-[0_6px_16px_rgba(0,0,0,0.4)] animate-[fadeUp_0.15s_ease_both]">
+        <div className="menu-pop absolute top-[calc(100%+6px)] right-0 min-w-[210px] z-50 py-1.5 rounded-[3px] border border-border-hi bg-bg-elevated shadow-[0_6px_16px_rgba(0,0,0,0.4)] animate-[fadeUp_0.15s_ease_both]">
           <button type="button" className="export-item" onClick={() => run(() => downloadCsv(result))}>
             Download CSV
             <span className="sub">equity curve + benchmark</span>

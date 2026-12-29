@@ -47,7 +47,7 @@ export default function CommandBar({
   const { user, logout } = useAuth();
 
   return (
-    <div className="topbar">
+    <div className={`topbar ${view === "backtest" ? "bt-bar" : ""}`}>
       <Logo />
 
       <ViewToggle view={view} onChange={onViewChange} />

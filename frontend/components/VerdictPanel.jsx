@@ -1,29 +1,35 @@
 import { DSR_THRESHOLD, describeDsr, verdictChecks, verdictLabel } from "@/lib/verdict";
 
-const RING_R = 30;
+const RING_R = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RING_R;
+const SEGMENT_GAP = 14; // room for the rounded ends between segments
+const SEGMENT = CIRCUMFERENCE / 4 - SEGMENT_GAP;
 
+/** The score as four ring segments, one per check passed. */
 function Ring({ score }) {
   const { color } = verdictLabel(score);
-  const offset = CIRCUMFERENCE * (1 - score / 4);
   return (
-    <svg className="ring-svg" width="72" height="72" viewBox="0 0 72 72">
-      <circle cx="36" cy="36" r={RING_R} fill="none" stroke="#1c1c1c" strokeWidth="6" />
-      <circle
-        cx="36"
-        cy="36"
-        r={RING_R}
-        fill="none"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray={CIRCUMFERENCE}
-        strokeDashoffset={offset}
-        transform="rotate(-90 36 36)"
-        style={{ filter: `drop-shadow(0 0 4px ${color}80)`, transition: "stroke-dashoffset 0.8s ease" }}
-      />
-      <text x="36" y="41" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="20" fontWeight="700" fill={color}>
-        {score}
+    <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${score} of 4 checks passed`}>
+      {[0, 1, 2, 3].map((i) => (
+        <circle
+          key={i}
+          className={i < score ? "ring-seg" : undefined}
+          cx="66"
+          cy="66"
+          r={RING_R}
+          fill="none"
+          stroke={i < score ? color : "rgba(255,255,255,0.08)"}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${SEGMENT} ${CIRCUMFERENCE - SEGMENT}`}
+          strokeDashoffset={-SEGMENT_GAP / 2}
+          transform={`rotate(${i * 90 - 90} 66 66)`}
+          style={{ animationDelay: `${i * 0.12}s` }}
+        />
+      ))}
+      <text x="66" y="77" textAnchor="middle" fontFamily="var(--font-mono)" fontWeight="700">
+        <tspan fontSize="34" fill="#ffffff">{score}</tspan>
+        <tspan fontSize="15" fill="var(--text-dim)" dx="3">/4</tspan>
       </text>
     </svg>
   );
@@ -76,7 +82,7 @@ function DeflatedSharpeBadge({ dsr, trials }) {
 
 export default function VerdictPanel({ validation, loading, error }) {
   return (
-    <div className="panel p5" style={{ flex: 1 }}>
+    <div className="panel p5">
       <div className="panel-head">
         <div className="panel-title">Robustness verdict</div>
       </div>
@@ -85,14 +91,14 @@ export default function VerdictPanel({ validation, loading, error }) {
       {loading ? (
         <>
           <div className="verdict-ring">
-            <div className="skeleton" style={{ width: 72, height: 72, borderRadius: "50%" }} />
-            <div className="flex flex-col gap-2">
-              <div className="skeleton h-6 w-16" />
+            <div className="skeleton" style={{ width: 120, height: 120, borderRadius: "50%" }} />
+            <div className="flex flex-col items-center gap-2">
+              <div className="skeleton h-5 w-36" />
               <div className="skeleton h-3 w-24" />
             </div>
           </div>
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="skeleton h-[42px] w-full mb-2" />
+            <div key={i} className="skeleton h-[56px] w-full mb-2" />
           ))}
           <div className="text-[11px] text-text-dim mt-3">
             Running walk-forward, Monte Carlo, sensitivity &amp; regime tests…
@@ -115,14 +121,10 @@ export default function VerdictPanel({ validation, loading, error }) {
               <div className="verdict-ring">
                 <Ring score={validation.verdict_score} />
                 <div className="verdict-txt">
-                  <div className="num" style={{ color }}>
-                    {validation.verdict_score}
-                    <span style={{ fontSize: 15, color: "var(--text-dim)" }}> / 4</span>
-                  </div>
                   <div className="lbl" style={{ color }}>
                     {text}
                   </div>
-                  <div style={{ fontSize: 11, color: "var(--text-dim)", marginTop: 2 }}>{sub}</div>
+                  <div className="cap">{sub}</div>
                 </div>
               </div>
             );
