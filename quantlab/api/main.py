@@ -23,12 +23,21 @@ from quantlab.api.schemas import (
     SymbolInfo,
 )
 from quantlab.data.reader import list_symbols
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from slowapi.errors import RateLimitExceeded
 
 from quantlab.analytics.benchmark import compare_to_benchmark, run_benchmark
 from quantlab.analytics.metrics import compute_metrics
 from quantlab.api.auth import get_current_user, require_refresh_secret
+from quantlab.api.cache import TTLCache
 from quantlab.api.factory import StrategyError, build_strategy, strategy_class
+from quantlab.api.limits import (
+    HEAVY_LIMIT,
+    PAPER_LIMIT,
+    READ_LIMIT,
+    limiter,
+    rate_limit_handler,
+)
 from quantlab.api.schemas import (
     BacktestRequest,
     BacktestResponse,
@@ -71,6 +80,9 @@ from quantlab.api.schemas import (
 
 logger = logging.getLogger(__name__)
 
+# How long the symbol list is reused before it is read from the database again.
+SYMBOLS_CACHE_SECONDS = 60
+
 app = FastAPI(
     title="QuantLab API",
     description="Backtesting & strategy research for Indian equities and forex.",
@@ -88,6 +100,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Limits are applied per endpoint with @limiter.limit, which needs the endpoint
+# to take a `request` argument.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
 
 
 # The strategies the API can run, described for the frontend to render forms.
@@ -182,12 +199,15 @@ def _fetch_if_missing(symbol: str) -> int:
     checks, becomes a 400 rather than a 500.
     """
     try:
-        return ensure_symbol_loaded(symbol)
+        added = ensure_symbol_loaded(symbol)
     except FetchError as exc:
         raise HTTPException(
             status_code=400,
             detail=f"Could not fetch data for {symbol} — it may be delisted or invalid. ({exc})",
         )
+    if added:
+        _symbols_cache.clear()   # so the new symbol is listed straight away
+    return added
 
 
 def _load_candles_or_fetch(symbol: str, start: str | None, end: str | None):
@@ -218,9 +238,8 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", service="quantlab-api", version="0.1.0")
 
 
-@app.get("/api/symbols", response_model=list[SymbolInfo])
-def get_symbols() -> list[SymbolInfo]:
-    """List every instrument available in the database."""
+def _read_symbols() -> list[SymbolInfo]:
+    """Read every instrument from the database."""
     df = list_symbols()
     return [
         SymbolInfo(
@@ -234,8 +253,19 @@ def get_symbols() -> list[SymbolInfo]:
     ]
 
 
+_symbols_cache = TTLCache(_read_symbols, ttl=SYMBOLS_CACHE_SECONDS)
+
+
+@app.get("/api/symbols", response_model=list[SymbolInfo])
+@limiter.limit(READ_LIMIT)
+def get_symbols(request: Request) -> list[SymbolInfo]:
+    """List every instrument available in the database (cached briefly)."""
+    return _symbols_cache.get()
+
+
 @app.get("/api/strategies", response_model=list[StrategyInfo])
-def get_strategies() -> list[StrategyInfo]:
+@limiter.limit(READ_LIMIT)
+def get_strategies(request: Request) -> list[StrategyInfo]:
     """List the strategies the API can run, with their parameters."""
     return STRATEGIES
 def _to_equity_points(curve) -> list[EquityPoint]:
@@ -246,7 +276,8 @@ def _to_equity_points(curve) -> list[EquityPoint]:
 
 
 @app.post("/api/backtest", response_model=BacktestResponse)
-def run_backtest(req: BacktestRequest) -> BacktestResponse:
+@limiter.limit(HEAVY_LIMIT)
+def run_backtest(request: Request, req: BacktestRequest) -> BacktestResponse:
     """
     Run a full backtest and return equity curves, metrics, and comparison.
     Symbols not yet in the database are fetched on demand first.
@@ -304,7 +335,8 @@ def run_backtest(req: BacktestRequest) -> BacktestResponse:
         ),
     )
 @app.post("/api/validate", response_model=ValidationResponse)
-def run_validation(req: BacktestRequest) -> ValidationResponse:
+@limiter.limit(HEAVY_LIMIT)
+def run_validation(request: Request, req: BacktestRequest) -> ValidationResponse:
     """
     Run the full validation suite (walk-forward, Monte Carlo, sensitivity,
     regimes) and return each result plus the combined robustness verdict.
@@ -475,8 +507,9 @@ def _to_paper_response(row: dict) -> PaperPortfolioResponse:
 
 
 @app.post("/api/paper/create", response_model=PaperPortfolioResponse)
+@limiter.limit(PAPER_LIMIT)
 def paper_create(
-    req: PaperCreateRequest, user_id: str = Depends(get_current_user),
+    request: Request, req: PaperCreateRequest, user_id: str = Depends(get_current_user),
 ) -> PaperPortfolioResponse:
     """
     Create a paper trading portfolio for the current user, for any strategy. The symbol's
@@ -495,14 +528,18 @@ def paper_create(
 
 
 @app.get("/api/paper", response_model=list[PaperPortfolioResponse])
-def paper_list(user_id: str = Depends(get_current_user)) -> list[PaperPortfolioResponse]:
+@limiter.limit(PAPER_LIMIT)
+def paper_list(
+    request: Request, user_id: str = Depends(get_current_user),
+) -> list[PaperPortfolioResponse]:
     """List the current user's paper portfolios, newest first."""
     return [_to_paper_response(row) for row in list_portfolios(user_id)]
 
 
 @app.get("/api/paper/{portfolio_id}", response_model=PaperPortfolioResponse)
+@limiter.limit(PAPER_LIMIT)
 def paper_get(
-    portfolio_id: str, user_id: str = Depends(get_current_user),
+    request: Request, portfolio_id: str, user_id: str = Depends(get_current_user),
 ) -> PaperPortfolioResponse:
     """Get one of the current user's paper portfolios with its trade history."""
     row = get_portfolio(portfolio_id, user_id)
@@ -512,8 +549,9 @@ def paper_get(
 
 
 @app.post("/api/paper/{portfolio_id}/step", response_model=PaperStepResponse)
+@limiter.limit(PAPER_LIMIT)
 def paper_step(
-    portfolio_id: str, user_id: str = Depends(get_current_user),
+    request: Request, portfolio_id: str, user_id: str = Depends(get_current_user),
 ) -> PaperStepResponse:
     """
     Advance a paper portfolio by one live price observation: fetch the current

@@ -123,6 +123,19 @@ python scripts/load_symbols.py    # loads a set of liquid NSE large-caps
 
 `POST /api/admin/refresh-data` adds the latest candles for every stored symbol. It's meant for a cron job: set `REFRESH_SECRET` on the backend and send the same value in the `X-Refresh-Secret` header. Without `REFRESH_SECRET` the endpoint is disabled (503).
 
+**Rate limits and caching**
+
+Each client IP gets a per-minute allowance for each endpoint; going over it returns a 429. The limits are constants in `quantlab/api/limits.py`:
+
+| Endpoints | Limit |
+|---|---|
+| `/api/backtest`, `/api/validate` | 10/minute |
+| `/api/paper/*` | 30/minute |
+| `/api/symbols`, `/api/strategies` | 60/minute |
+| `/`, `/api/admin/refresh-data` | none |
+
+`/api/symbols` is cached for 60 seconds (`SYMBOLS_CACHE_SECONDS` in `quantlab/api/main.py`), or until a new symbol is fetched. Nothing else is cached. Counts and cache live in memory, so they assume a single server instance.
+
 ---
 
 ## Design notes
