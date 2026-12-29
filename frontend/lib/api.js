@@ -1,3 +1,5 @@
+import { getAccessToken } from "./supabase";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 class ApiError extends Error {
@@ -8,12 +10,28 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, options) {
+/**
+ * Call the backend. Pass `auth: true` for endpoints that need a login; public
+ * ones skip the token so they never depend on Supabase being reachable.
+ */
+async function request(path, { auth = false, headers, ...options } = {}) {
+  const allHeaders = { "Content-Type": "application/json", ...headers };
+  if (auth) {
+    let token;
+    try {
+      token = await getAccessToken();
+    } catch {
+      throw new ApiError("Could not verify your login. Check your connection and try again.", 0);
+    }
+    if (!token) throw new ApiError("Login required", 401);
+    allHeaders.Authorization = `Bearer ${token}`;
+  }
+
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
-      headers: { "Content-Type": "application/json" },
       ...options,
+      headers: allHeaders,
     });
   } catch {
     throw new ApiError("Could not reach the QuantLab backend. Is it running on :8000?", 0);
@@ -57,21 +75,22 @@ export function runValidation(payload) {
 
 export function createPaperPortfolio(payload) {
   return request("/api/paper/create", {
+    auth: true,
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
 export function listPaperPortfolios() {
-  return request("/api/paper");
+  return request("/api/paper", { auth: true });
 }
 
 export function getPaperPortfolio(id) {
-  return request(`/api/paper/${id}`);
+  return request(`/api/paper/${id}`, { auth: true });
 }
 
 export function stepPaperPortfolio(id) {
-  return request(`/api/paper/${id}/step`, { method: "POST" });
+  return request(`/api/paper/${id}/step`, { method: "POST", auth: true });
 }
 
 export { ApiError };

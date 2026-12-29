@@ -9,6 +9,8 @@ import ComparisonTable from "@/components/ComparisonTable";
 import SensitivityHeatmap from "@/components/SensitivityHeatmap";
 import VerdictPanel from "@/components/VerdictPanel";
 import PaperTradingView from "@/components/PaperTradingView";
+import AuthForm from "@/components/AuthForm";
+import { useAuth } from "@/components/AuthProvider";
 import { getSymbols, getStrategies, runBacktest, runValidation, ApiError } from "@/lib/api";
 import { fmtDateRange } from "@/lib/format";
 import { useStrategySelection } from "@/lib/useStrategySelection";
@@ -18,6 +20,7 @@ const DEFAULT_SYMBOL = "RELIANCE.NS";
 const DEFAULT_STRATEGY = "sma_crossover";
 
 export default function Home() {
+  const { user, ready } = useAuth();
   const [view, setView] = useState("backtest");
   const [symbols, setSymbols] = useState([]);
   const [strategies, setStrategies] = useState([]);
@@ -175,7 +178,19 @@ export default function Home() {
         </>
       ) : (
         <>
-          <PaperTradingView symbols={symbols} strategies={strategies} onSymbolsChanged={refreshSymbols} />
+          {!ready ? (
+            <div className="text-text-dim text-[12px] py-10 text-center">Checking login…</div>
+          ) : user ? (
+            // Keyed by user so one account's portfolios never show under another.
+            <PaperTradingView
+              key={user.id}
+              symbols={symbols}
+              strategies={strategies}
+              onSymbolsChanged={refreshSymbols}
+            />
+          ) : (
+            <AuthForm />
+          )}
           <div className="footnote">QuantLab · &ldquo;Skill, or luck? Let&apos;s find out.&rdquo;</div>
         </>
       )}

@@ -5,6 +5,7 @@ import PaperCreatePanel from "./PaperCreatePanel";
 import PaperPortfolioPanel from "./PaperPortfolioPanel";
 import PaperTradeLog from "./PaperTradeLog";
 import PaperPortfolioList from "./PaperPortfolioList";
+import { useAuth } from "./AuthProvider";
 import {
   createPaperPortfolio,
   listPaperPortfolios,
@@ -16,6 +17,7 @@ import { useStrategySelection } from "@/lib/useStrategySelection";
 const DEFAULT_SYMBOL = "RELIANCE.NS";
 
 export default function PaperTradingView({ symbols, strategies, onSymbolsChanged }) {
+  const { expireSession } = useAuth();
   const [portfolios, setPortfolios] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [bootLoading, setBootLoading] = useState(true);
@@ -30,6 +32,7 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
 
   const [stepLoading, setStepLoading] = useState(false);
   const [stepStatus, setStepStatus] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   useEffect(() => {
     listPaperPortfolios()
@@ -37,13 +40,18 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
         setPortfolios(data);
         if (data.length > 0) setSelectedId(data[0].id);
       })
-      .catch((e) => setBootError(e instanceof ApiError ? e.message : "Failed to load portfolios."))
+      .catch((e) => {
+        // Not logged in as far as the backend is concerned: back to the login form.
+        if (e.status === 401) expireSession();
+        else setBootError(e instanceof ApiError ? e.message : "Failed to load portfolios.");
+      })
       .finally(() => setBootLoading(false));
-  }, []);
+  }, [expireSession]);
 
   const handleCreate = useCallback(async () => {
     setCreateLoading(true);
     setCreateError(null);
+    setNotice(null);
     try {
       const portfolio = await createPaperPortfolio({
         symbol,
@@ -57,15 +65,17 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
       // Creating a portfolio fetches an unknown symbol: show it in the lists.
       if (!symbols.some((s) => s.ticker === symbol)) onSymbolsChanged?.();
     } catch (e) {
-      setCreateError(e instanceof ApiError ? e.message : "Failed to create portfolio.");
+      if (e.status === 401) expireSession();
+      else setCreateError(e instanceof ApiError ? e.message : "Failed to create portfolio.");
     } finally {
       setCreateLoading(false);
     }
-  }, [symbol, symbols, strategyKey, params, initialCash, onSymbolsChanged]);
+  }, [symbol, symbols, strategyKey, params, initialCash, onSymbolsChanged, expireSession]);
 
   const handleStep = useCallback(async () => {
     if (!selectedId) return;
     setStepLoading(true);
+    setNotice(null);
     try {
       const res = await stepPaperPortfolio(selectedId);
       setPortfolios((prev) => prev.map((p) => (p.id === res.portfolio.id ? res.portfolio : p)));
@@ -74,18 +84,30 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
         error: res.action_taken === "No live price available",
       });
     } catch (e) {
-      setStepStatus({
-        text: e instanceof ApiError ? e.message : "Step failed.",
-        error: true,
-      });
+      if (e.status === 401) {
+        expireSession();
+      } else if (e.status === 404) {
+        // Deleted, or not this user's: drop it and show the next one, if any.
+        const remaining = portfolios.filter((p) => p.id !== selectedId);
+        setPortfolios(remaining);
+        setSelectedId(remaining[0]?.id ?? null);
+        setStepStatus(null);
+        setNotice("That portfolio is no longer available, so it was removed from your list.");
+      } else {
+        setStepStatus({
+          text: e instanceof ApiError ? e.message : "Step failed.",
+          error: true,
+        });
+      }
     } finally {
       setStepLoading(false);
     }
-  }, [selectedId]);
+  }, [selectedId, portfolios, expireSession]);
 
   const handleSelect = useCallback((id) => {
     setSelectedId(id);
     setStepStatus(null);
+    setNotice(null);
   }, []);
 
   const selectedPortfolio = portfolios.find((p) => p.id === selectedId) || null;
@@ -109,6 +131,8 @@ export default function PaperTradingView({ symbols, strategies, onSymbolsChanged
           loading={createLoading}
           error={createError}
         />
+
+        {notice && <div className="auth-message" role="status">{notice}</div>}
 
         {bootLoading ? (
           <div className="text-text-dim text-[12px] py-10 text-center">Loading portfolios…</div>

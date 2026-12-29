@@ -108,7 +108,8 @@ API docs are then served at `http://localhost:8000/docs`.
 ```bash
 cd frontend
 npm install
-# set NEXT_PUBLIC_API_URL=http://localhost:8000 in .env.local
+# set NEXT_PUBLIC_API_URL=http://localhost:8000, NEXT_PUBLIC_SUPABASE_URL and
+# NEXT_PUBLIC_SUPABASE_ANON_KEY (the publishable key) in .env.local
 npm run dev
 ```
 Dashboard runs at `http://localhost:3000`.
@@ -122,7 +123,7 @@ python scripts/load_symbols.py    # loads a set of liquid NSE large-caps
 
 ## Design notes
 
-**Why no authentication?** QuantLab is an open research playground — there's no per-user state to protect, so there's nothing to log in for. Anyone can backtest any symbol and strategy, or spin up a paper portfolio. (This is a deliberate choice, not a missing feature.)
+**Why is login only for paper trading?** Backtesting and validation have no per-user state, so there's nothing to log in for: anyone can test any symbol and strategy. Paper portfolios belong to someone, so they need an account. Supabase Auth handles login, and the API verifies each token and returns only that user's portfolios.
 
 **Why the honesty?** The whole point of the project is that a single backtest is not evidence of edge. A tool that only ever shows the headline return is quietly encouraging overfitting. QuantLab is built to do the opposite — to make the failure modes visible, and to let you forward-test on live data rather than trusting history alone.
 

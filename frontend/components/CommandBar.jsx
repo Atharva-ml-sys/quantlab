@@ -5,6 +5,7 @@ import StrategyFields from "./StrategyFields";
 import SymbolPicker from "./SymbolPicker";
 import { isKnownSymbol } from "@/lib/symbols";
 import ViewToggle from "./ViewToggle";
+import { useAuth } from "./AuthProvider";
 
 function Logo() {
   return (
@@ -43,6 +44,8 @@ export default function CommandBar({
   view,
   onViewChange,
 }) {
+  const { user, logout } = useAuth();
+
   return (
     <div className="topbar">
       <Logo />
@@ -75,8 +78,17 @@ export default function CommandBar({
 
       <div className="status">
         <span className={`dot ${statusError ? "error" : ""}`} />
-        {statusText}
+        <span className="status-text" title={statusText}>{statusText}</span>
       </div>
+
+      {user && (
+        <div className="user-menu">
+          <span className="user-email" title={user.email}>{user.email}</span>
+          <button type="button" className="view-toggle-item" onClick={logout}>
+            Log out
+          </button>
+        </div>
+      )}
     </div>
   );
 }

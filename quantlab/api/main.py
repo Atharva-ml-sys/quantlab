@@ -21,10 +21,11 @@ from quantlab.api.schemas import (
     SymbolInfo,
 )
 from quantlab.data.reader import list_symbols
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 
 from quantlab.analytics.benchmark import compare_to_benchmark, run_benchmark
 from quantlab.analytics.metrics import compute_metrics
+from quantlab.api.auth import get_current_user
 from quantlab.api.factory import StrategyError, build_strategy, strategy_class
 from quantlab.api.schemas import (
     BacktestRequest,
@@ -468,9 +469,11 @@ def _to_paper_response(row: dict) -> PaperPortfolioResponse:
 
 
 @app.post("/api/paper/create", response_model=PaperPortfolioResponse)
-def paper_create(req: PaperCreateRequest) -> PaperPortfolioResponse:
+def paper_create(
+    req: PaperCreateRequest, user_id: str = Depends(get_current_user),
+) -> PaperPortfolioResponse:
     """
-    Create a new paper trading portfolio, for any strategy. The symbol's
+    Create a paper trading portfolio for the current user, for any strategy. The symbol's
     history is fetched on demand if it isn't stored yet, since each step
     computes its signal from that history.
     """
@@ -479,32 +482,38 @@ def paper_create(req: PaperCreateRequest) -> PaperPortfolioResponse:
     except StrategyError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     _fetch_if_missing(req.symbol)
-    row = create_portfolio(req.symbol, req.strategy, req.params, req.initial_cash)
+    row = create_portfolio(
+        user_id, req.symbol, req.strategy, req.params, req.initial_cash,
+    )
     return _to_paper_response(row)
 
 
 @app.get("/api/paper", response_model=list[PaperPortfolioResponse])
-def paper_list() -> list[PaperPortfolioResponse]:
-    """List all paper portfolios, newest first."""
-    return [_to_paper_response(row) for row in list_portfolios()]
+def paper_list(user_id: str = Depends(get_current_user)) -> list[PaperPortfolioResponse]:
+    """List the current user's paper portfolios, newest first."""
+    return [_to_paper_response(row) for row in list_portfolios(user_id)]
 
 
 @app.get("/api/paper/{portfolio_id}", response_model=PaperPortfolioResponse)
-def paper_get(portfolio_id: str) -> PaperPortfolioResponse:
-    """Get one paper portfolio with its trade history."""
-    row = get_portfolio(portfolio_id)
+def paper_get(
+    portfolio_id: str, user_id: str = Depends(get_current_user),
+) -> PaperPortfolioResponse:
+    """Get one of the current user's paper portfolios with its trade history."""
+    row = get_portfolio(portfolio_id, user_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Portfolio not found")
     return _to_paper_response(row)
 
 
 @app.post("/api/paper/{portfolio_id}/step", response_model=PaperStepResponse)
-def paper_step(portfolio_id: str) -> PaperStepResponse:
+def paper_step(
+    portfolio_id: str, user_id: str = Depends(get_current_user),
+) -> PaperStepResponse:
     """
     Advance a paper portfolio by one live price observation: fetch the current
     price, compute the signal, act on it, and persist the result.
     """
-    row = get_portfolio(portfolio_id)
+    row = get_portfolio(portfolio_id, user_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Portfolio not found")
 
@@ -521,7 +530,7 @@ def paper_step(portfolio_id: str) -> PaperStepResponse:
         side = "buy" if result.signal == "buy" else "sell"
 
     updated = apply_step(
-        portfolio_id, result, price=result.price,
+        portfolio_id, user_id, result, price=result.price,
         signal=result.signal, traded=result.traded, side=side,
     )
 

@@ -50,6 +50,7 @@ class StepResult:
     avg_price: float
     portfolio_value: float      # cash + holdings at the current price
     traded: bool
+    trade_quantity: float = 0.0  # shares bought or sold in this step
 
 
 def _latest_price(symbol: str) -> float | None:
@@ -116,6 +117,7 @@ def step_paper_portfolio(state: PaperState, strategy: Strategy) -> StepResult:
     cost_model = IndianEquityCostModel(slippage=0.0005)
     cash, qty, avg = state.cash, state.quantity, state.avg_price
     traded = False
+    trade_qty = 0.0
     action = "Held position"
 
     if signal == "buy" and qty == 0:
@@ -129,6 +131,7 @@ def step_paper_portfolio(state: PaperState, strategy: Strategy) -> StepResult:
                 cash -= spent
                 avg = fill
                 qty = buy_qty
+                trade_qty = buy_qty
                 traded = True
                 action = f"Bought {buy_qty:.0f} @ ₹{fill:,.2f}"
 
@@ -139,6 +142,7 @@ def step_paper_portfolio(state: PaperState, strategy: Strategy) -> StepResult:
         proceeds = qty * fill - charges
         cash += proceeds
         action = f"Sold {qty:.0f} @ ₹{fill:,.2f}"
+        trade_qty = qty
         qty = 0.0
         avg = 0.0
         traded = True
@@ -147,5 +151,5 @@ def step_paper_portfolio(state: PaperState, strategy: Strategy) -> StepResult:
     return StepResult(
         price=price, signal=signal, action_taken=action,
         cash=cash, quantity=qty, avg_price=avg,
-        portfolio_value=value, traded=traded,
+        portfolio_value=value, traded=traded, trade_quantity=trade_qty,
     )
