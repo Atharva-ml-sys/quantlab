@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { Play, Loader2 } from "lucide-react";
 import StrategyFields from "./StrategyFields";
 import SymbolPicker from "./SymbolPicker";
@@ -10,7 +11,7 @@ import { useAuth } from "./AuthProvider";
 
 function Logo() {
   return (
-    <div className="logo">
+    <Link href="/" className="logo" aria-label="QuantLab home">
       <Image
         src="/logo-mark.png"
         alt=""
@@ -23,7 +24,7 @@ function Logo() {
       <div className="name">
         QUANT<span>LAB</span>
       </div>
-    </div>
+    </Link>
   );
 }
 

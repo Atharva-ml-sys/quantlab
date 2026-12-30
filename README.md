@@ -125,7 +125,7 @@ npm install
 # NEXT_PUBLIC_SUPABASE_ANON_KEY (the publishable key) in .env.local
 npm run dev
 ```
-Dashboard runs at `http://localhost:3000`.
+The landing page runs at `http://localhost:3000`, and the dashboard at `http://localhost:3000/app`.
 
 **Loading data**
 ```bash
